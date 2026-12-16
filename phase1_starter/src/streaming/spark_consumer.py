@@ -1,6 +1,11 @@
-
 from pyspark.sql import SparkSession
-from pyspark.sql.functions import col, from_json, to_timestamp
+
+from pyspark.sql.functions import (
+    col, from_json, to_timestamp, when,
+    window, avg, max, min, count, sum, round,
+    isnan
+)
+
 from pyspark.sql.types import (
     StructType,
     StructField,
@@ -82,12 +87,94 @@ df = parsed_df.select(
     col("data.anomaly_type").alias("anomaly_type")
 )
 
-# 7. Display structured data
+
+# 7. Data Cleaning and Validation
+df_clean = df.filter(
+    col("sensor_id").isNotNull() &
+    (col("sensor_id") != "") &
+    col("timestamp").isNotNull() &
+    col("latitude").between(-90, 90) &
+    col("longitude").between(-180, 180) &
+    (col("pm2_5") >= 0) &
+    (col("pm10") >= 0) &
+    (col("no2") >= 0) &
+    (col("o3") >= 0) &
+    (~isnan("pm2_5")) &
+    (~isnan("pm10")) &
+    (~isnan("no2")) &
+    (~isnan("o3")) &
+    col("temperature").between(-50, 60) &
+    col("humidity").between(0, 100)
+)
+
+# 8. Duplicate Detection
+df_unique = (
+    df_clean
+    .withWatermark("timestamp", "2 minutes")
+    .dropDuplicates(["sensor_id", "timestamp"])
+)
+
+# 9. Anomaly Detection
+df_result = df_unique.withColumn(
+    "detected_anomaly",
+    when(
+        (col("pm2_5") > 100) |
+        (col("pm10") > 150) |
+        (col("no2") > 100) |
+        (col("o3") > 120),
+        1
+    ).otherwise(0)
+)
+
+# 10. Window Aggregation
+df_aggregated = (
+    df_result
+    .groupBy(
+        window(col("timestamp"), "1 minute"),
+        col("sensor_id")
+    )
+    .agg(
+        round(avg("pm2_5"), 2).alias("avg_pm2_5"),
+        max("pm2_5").alias("max_pm2_5"),
+        min("pm2_5").alias("min_pm2_5"),
+        round(avg("pm10"), 2).alias("avg_pm10"),
+        max("pm10").alias("max_pm10"),
+        round(avg("no2"), 2).alias("avg_no2"),
+        max("no2").alias("max_no2"),
+        round(avg("o3"), 2).alias("avg_o3"),
+        max("o3").alias("max_o3"),
+        round(avg("temperature"), 2).alias("avg_temperature"),
+        round(avg("humidity"), 2).alias("avg_humidity"),
+        count("*").alias("total_readings"),
+        sum("detected_anomaly").alias("total_anomalies")
+    )
+    .select(
+        "sensor_id",
+        col("window.start").alias("window_start"),
+        col("window.end").alias("window_end"),
+        "avg_pm2_5",
+        "max_pm2_5",
+        "min_pm2_5",
+        "avg_pm10",
+        "max_pm10",
+        "avg_no2",
+        "max_no2",
+        "avg_o3",
+        "max_o3",
+        "avg_temperature",
+        "avg_humidity",
+        "total_readings",
+        "total_anomalies"
+    )
+)
+
+# 11. Display Results
 query = (
-    df.writeStream
+    df_aggregated.writeStream
     .format("console")
     .outputMode("append")
     .option("truncate", "false")
+    .trigger(processingTime="10 seconds")
     .start()
 )
 
