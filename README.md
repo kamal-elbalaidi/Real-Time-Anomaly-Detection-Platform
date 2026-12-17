@@ -2,7 +2,7 @@
 
 A simple project to monitor air quality and find unusual sensor readings.
 
-We use Python to create fake sensor data. Kafka sends the data. Spark processes it. PostgreSQL stores the results.
+We use Python to create fake sensor data. Kafka sends the data. Spark processes it. PostgreSQL will store the results.
 
 ## Team
 
