@@ -1,0 +1,29 @@
+
+services:
+  postgres:
+    image: postgres:16
+    container_name: air-quality-postgres
+
+    environment:
+      POSTGRES_DB: air_quality
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+
+    ports:
+      - "127.0.0.1:5432:5432"
+
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+    networks:
+      - air_quality_network
+
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+
+networks:
+  air_quality_network:
+    external: true
+    name: phase1_starter_default
