@@ -47,3 +47,30 @@ CREATE TABLE IF NOT EXISTS aggregated_metrics (
     total_anomalies BIGINT,
     PRIMARY KEY (sensor_id, window_start, window_end)
 );
+
+-- Daily aggregated sensor metrics
+CREATE TABLE IF NOT EXISTS daily_metrics (
+    sensor_id VARCHAR(50) NOT NULL,
+    batch_date DATE NOT NULL,
+
+    avg_pm2_5 DOUBLE PRECISION,
+    max_pm2_5 DOUBLE PRECISION,
+    min_pm2_5 DOUBLE PRECISION,
+
+    avg_pm10 DOUBLE PRECISION,
+    max_pm10 DOUBLE PRECISION,
+
+    avg_no2 DOUBLE PRECISION,
+    max_no2 DOUBLE PRECISION,
+
+    avg_o3 DOUBLE PRECISION,
+    max_o3 DOUBLE PRECISION,
+
+    avg_temperature DOUBLE PRECISION,
+    avg_humidity DOUBLE PRECISION,
+
+    total_readings BIGINT,
+    total_anomalies BIGINT,
+
+    PRIMARY KEY (sensor_id, batch_date)
+);

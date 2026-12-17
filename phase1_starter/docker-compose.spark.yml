@@ -1,0 +1,37 @@
+
+services:
+  spark:
+    image: apache/spark:3.5.5-python3
+    container_name: air-quality-spark
+    user: "0:0"
+
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+
+    volumes:
+      - ./src:/app/src
+      - ./checkpoints:/app/checkpoints
+      - spark_ivy:/tmp/.ivy2
+
+    working_dir: /app
+
+    command:
+      - /opt/spark/bin/spark-submit
+      - --master
+      - local[2]
+      - --conf
+      - spark.jars.ivy=/tmp/.ivy2
+      - --packages
+      - org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.5,org.postgresql:postgresql:42.7.5
+      - /app/src/streaming/spark_consumer.py
+
+    networks:
+      - air_quality_network
+
+volumes:
+  spark_ivy:
+
+networks:
+  air_quality_network:
+    external: true
+    name: phase1_starter_default
