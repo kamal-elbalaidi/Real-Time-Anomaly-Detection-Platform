@@ -1,2 +1,6 @@
 *.venv
-./src/data_generator/__pycache__
+src/data_generator/__pycache__/
+checkpoints/
+test_duplicates.py
+__pycache__/
+.env

@@ -1,3 +1,4 @@
+import os
 from pyspark.sql import SparkSession
 
 from pyspark.sql.functions import (
@@ -17,6 +18,15 @@ from pyspark.sql.types import (
 # 1. Kafka configuration
 KAFKA_SERVER = "kafka:19092"
 KAFKA_TOPIC = "raw_data"
+
+
+# PostgreSQL configuration
+POSTGRES_URL = "jdbc:postgresql://air-quality-postgres:5432/air_quality"
+POSTGRES_USER = "admin"
+POSTGRES_PASSWORD = os.environ["POSTGRES_PASSWORD"]
+
+
+
 
 # 2. Initialize Spark
 spark = (
@@ -58,7 +68,7 @@ raw_df = (
     .format("kafka")
     .option("kafka.bootstrap.servers", KAFKA_SERVER)
     .option("subscribe", KAFKA_TOPIC)
-    .option("startingOffsets", "earliest")
+    .option("startingOffsets", "latest")
     .load()
 )
 
@@ -168,14 +178,152 @@ df_aggregated = (
     )
 )
 
-# 11. Display Results
-query = (
-    df_aggregated.writeStream
-    .format("console")
+
+# 11. Write data to PostgreSQL
+
+def write_to_postgres(batch_df, table_name):
+
+    primary_keys = {
+        "sensor_measurements": ["sensor_id", "timestamp"],
+        "anomalies": ["sensor_id", "timestamp"],
+        "aggregated_metrics": [
+            "sensor_id", "window_start", "window_end"
+        ]
+    }
+
+    keys = primary_keys[table_name]
+    columns = batch_df.columns
+
+    column_names = ", ".join(f'"{c}"' for c in columns)
+    placeholders = ", ".join(["?"] * len(columns))
+    conflict_keys = ", ".join(f'"{c}"' for c in keys)
+
+    sql = (
+        f"INSERT INTO {table_name} ({column_names}) "
+        f"VALUES ({placeholders}) "
+        f"ON CONFLICT ({conflict_keys}) DO NOTHING"
+    )
+
+    jvm = spark._jvm
+
+    properties = jvm.java.util.Properties()
+    properties.setProperty("user", POSTGRES_USER)
+    properties.setProperty("password", POSTGRES_PASSWORD)
+
+    driver = jvm.org.postgresql.Driver()
+    connection = driver.connect(POSTGRES_URL, properties)
+
+    try:
+        connection.setAutoCommit(False)
+        statement = connection.prepareStatement(sql)
+
+        try:
+            for row in batch_df.toLocalIterator():
+                for i, column in enumerate(columns, 1):
+                    value = row[column]
+
+                    if value is None:
+                        statement.setNull(i, jvm.java.sql.Types.NULL)
+
+                    elif column in (
+                        "timestamp", "window_start", "window_end"
+                    ):
+                        statement.setObject(
+                            i,
+                            value.isoformat() + "+00:00",
+                            jvm.java.sql.Types.OTHER
+                        )
+
+                    else:
+                        statement.setObject(i, value)
+
+                statement.addBatch()
+
+            statement.executeBatch()
+            connection.commit()
+
+        finally:
+            statement.close()
+
+    except Exception:
+        connection.rollback()
+        raise
+
+    finally:
+        connection.close()
+
+
+
+# 12. Save all measurements and anomalies
+
+def save_measurements_and_anomalies(batch_df, batch_id):
+
+    if batch_df.isEmpty():
+        return
+
+    # Save all cleaned measurements with anomaly detection results
+    write_to_postgres(
+        batch_df,
+        "sensor_measurements"
+    )
+
+    # Select only detected anomalies
+    anomalies_df = (
+        batch_df
+        .filter(col("detected_anomaly") == 1)
+        .select(
+            "sensor_id",
+            "timestamp",
+            "pm2_5",
+            "pm10",
+            "no2",
+            "o3",
+            "detected_anomaly"
+        )
+    )
+
+    if not anomalies_df.isEmpty():
+        write_to_postgres(
+            anomalies_df,
+            "anomalies"
+        )
+
+
+# 13. Save aggregated metrics
+
+def save_aggregations(batch_df, batch_id):
+
+    if not batch_df.isEmpty():
+        write_to_postgres(
+            batch_df,
+            "aggregated_metrics"
+        )
+
+
+# 14. Start measurements streaming
+
+measurements_query = (
+    df_result.writeStream
+    .foreachBatch(save_measurements_and_anomalies)
     .outputMode("append")
-    .option("truncate", "false")
+    .option("checkpointLocation", "/app/checkpoints/measurements")
     .trigger(processingTime="10 seconds")
     .start()
 )
 
-query.awaitTermination()
+
+# 15. Start aggregated metrics streaming
+
+aggregated_query = (
+    df_aggregated.writeStream
+    .foreachBatch(save_aggregations)
+    .outputMode("append")
+    .option("checkpointLocation", "/app/checkpoints/aggregations")
+    .trigger(processingTime="10 seconds")
+    .start()
+)
+
+# 16. Wait for streaming termination
+
+spark.streams.awaitAnyTermination()
+
