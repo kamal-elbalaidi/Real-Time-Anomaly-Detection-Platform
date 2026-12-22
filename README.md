@@ -1,20 +1,21 @@
 # Real-Time Air Quality Anomaly Detection Platform
 
-A DataOps/MLOps project that simulates air-quality sensor readings, processes them as a real-time stream, detects unusual measurements, and stores the results for further analysis.
+A DataOps/MLOps project for simulating IoT air-quality sensor data, processing readings in real time, detecting anomalies, storing results, and orchestrating daily data processing.
 
 ## Project Overview
 
-The platform currently uses simulated IoT sensor data. Three sensors generate measurements such as PM2.5, PM10, NO2, O3, temperature, and humidity.
+The platform currently simulates readings from three air-quality sensors. Each reading includes measurements such as PM2.5, PM10, NO2, O3, temperature, and humidity.
 
-### Data Pipeline
+### Current Data Flow
 
-`Python Simulator → Kafka → Spark Structured Streaming → PostgreSQL`
+`Python Sensor Simulator → Kafka → Spark Structured Streaming → PostgreSQL`
 
-1. **Python** generates readings for three simulated sensors.
-2. **Kafka** receives and distributes the raw readings through the `raw_data` topic.
-3. **Spark Structured Streaming** parses, validates, and cleans the readings, removes duplicates, detects anomalies using business rules, and calculates time-window metrics.
-4. **PostgreSQL** stores cleaned measurements, detected anomalies, and aggregated metrics.
-5. **Daily Batch** calculates daily metrics from the stored measurements and saves them in PostgreSQL.
+1. **Python Sensor Simulator** generates readings for the simulated sensors.
+2. **Apache Kafka** receives the incoming readings in the `raw_data` topic.
+3. **Spark Structured Streaming** parses, validates, and cleans the readings, removes duplicates, applies rule-based anomaly detection, and calculates aggregations.
+4. **PostgreSQL** stores sensor measurements, anomaly records, and aggregated metrics.
+5. **Apache Airflow** orchestrates the daily batch process. The current daily DAG invokes the existing Spark batch job inside the Spark container.
+6. **Daily Batch** calculates per-sensor daily metrics and writes them to the `daily_metrics` table.
 
 ## Technologies
 
@@ -22,10 +23,10 @@ The platform currently uses simulated IoT sensor data. Three sensors generate me
 - Apache Kafka
 - Apache Spark Structured Streaming
 - PostgreSQL
+- Apache Airflow
 - Docker and Docker Compose
-- Apache Airflow (Phase 2 — planned)
 - MLflow, Scikit-learn/XGBoost, and FastAPI (Phase 3 — planned)
-- Data Catalog and Dashboard (Phase 4 — planned)
+- Data Catalog and dashboard technology (Phase 4 — planned)
 
 ## Repository Structure
 
@@ -35,12 +36,18 @@ Real-Time-Anomaly-Detection-Platform/
 ├── LICENSE
 ├── README.md
 └── phase1_starter/
-    ├── data/
-    │   ├── .gitkeep
-    │   └── simulated_readings.jsonl
+    ├── .gitignore
+    ├── Dockerfile.airflow
+    ├── docker-compose.airflow.yml
     ├── docker-compose.kafka.yml
     ├── docker-compose.postgres.yml
     ├── docker-compose.spark.yml
+    ├── airflow/
+    │   └── dags/
+    │       └── daily_pipeline.py
+    ├── data/
+    │   ├── .gitkeep
+    │   └── simulated_readings.jsonl
     ├── postgres/
     │   └── init.sql
     ├── requirements.txt
@@ -57,24 +64,26 @@ Real-Time-Anomaly-Detection-Platform/
 
 ## Phase 1 — Ingestion and Streaming ETL
 
-**Status: Completed according to the team's integration tests.**
+**Status: Completed.**
 
-| Task | Description | Status |
+| Jira task | Work | Status |
 |---|---|---|
-| Task 1 | Python sensor simulator | Completed |
-| Task 2 | Kafka setup and topics | Completed |
-| Task 3 | Spark streaming, data validation, deduplication, anomaly detection, and window aggregation | Completed |
-| Task 4 | PostgreSQL storage and daily batch processing | Completed |
+| [KAN-30](https://kamalelbalaidi.atlassian.net/browse/KAN-30) | Python sensor simulator | Done |
+| [KAN-31](https://kamalelbalaidi.atlassian.net/browse/KAN-31) | Kafka topics and streaming setup | Done |
+| [KAN-33](https://kamalelbalaidi.atlassian.net/browse/KAN-33) | Spark streaming and data processing | Done |
+| [KAN-34](https://kamalelbalaidi.atlassian.net/browse/KAN-34) | PostgreSQL storage | Done |
+ 
+The Phase 1 integration path was tested: generated readings were delivered to Kafka, processed by Spark, and stored in PostgreSQL.
 
 ### Kafka Topics
 
 The local Kafka setup uses three topics:
 
-- `raw_data`: incoming sensor readings.
-- `processed_data`: reserved for processed readings.
-- `anomalies`: reserved for anomaly events.
+- `raw_data`: incoming sensor readings consumed by Spark.
+- `processed_data`: topic created for processed readings.
+- `anomalies`: topic created for anomaly events.
 
-The current Spark consumer reads from `raw_data` and writes the processed measurements, anomalies, and aggregations directly to PostgreSQL.
+The current Spark consumer reads from `raw_data` and writes processed measurements, detected anomalies, and aggregations directly to PostgreSQL.
 
 ### PostgreSQL Tables
 
@@ -87,17 +96,81 @@ The database initialization script creates four tables:
 | `aggregated_metrics` | Time-window metrics per sensor |
 | `daily_metrics` | Daily metrics per sensor |
 
-### Run the Phase 1 Services
+## Phase 2 — Orchestration with Apache Airflow
 
-Run commands from inside the `phase1_starter` directory. Keep each service in its own Compose file so it can be started and stopped independently.
+**Status: In Progress.**
 
-Create a local `.env` file in `phase1_starter` with a database password (do not commit this file):
+The goal of this phase is to orchestrate the existing streaming and batch components using Apache Airflow and Docker.
+
+| Jira task | Work | Status |
+|---|---|---|
+| [KAN-41](https://kamalelbalaidi.atlassian.net/browse/KAN-41) | Daily DAG | Done |
+| [KAN-39](https://kamalelbalaidi.atlassian.net/browse/KAN-39) | Airflow Sensors | In Progress |
+| [KAN-40](https://kamalelbalaidi.atlassian.net/browse/KAN-40) | Backfill DAG | To Do |
+| [KAN-38](https://kamalelbalaidi.atlassian.net/browse/KAN-38) | Failure alerts (email/Slack) | To Do |
+
+### Implemented: Daily DAG
+
+The DAG is defined in `airflow/dags/daily_pipeline.py`:
+
+- DAG ID: `air_quality_daily_pipeline`
+- Schedule: daily at 01:00 UTC (`0 1 * * *`)
+- Runs the existing `daily_batch.py` Spark job inside the Spark container.
+- Supports a manually supplied `batch_date` in DAG run configuration.
+- Configures task retries and a maximum of one active DAG run.
+
+**Verification:** On 22 December 2026, both a manual run and a scheduled run completed successfully. The manual test processed nine source readings for that date and produced three per-sensor rows in `daily_metrics`.
+
+### Airflow Sensors — In Progress
+
+The next orchestration step is to add sensors that:
+
+1. Check that new processed data is available.
+2. Wait for streaming results to become stable before starting the daily batch.
+
+Sensor implementation and validation are still in progress; they should not be considered complete yet.
+
+### Start Airflow
+
+Run these commands from the `phase1_starter` directory. Kafka must be running first because it creates the shared Docker network used by the other services.
+
+Build and start the Airflow service independently:
+
+```bash
+docker compose -f docker-compose.airflow.yml up -d --build
+```
+
+Open the Airflow UI at:
+
+```text
+http://localhost:8080
+```
+
+List the available DAGs:
+
+```bash
+docker exec air-quality-airflow airflow dags list
+```
+
+Trigger the daily DAG for a specific date:
+
+```bash
+docker exec air-quality-airflow airflow dags trigger air_quality_daily_pipeline --conf '{"batch_date":"YYYY-MM-DD"}'
+```
+
+The Airflow service uses the Docker socket to invoke the Spark batch job in the existing Spark container. This setup is intended for the local development environment; access to the Docker socket grants significant control over the Docker host.
+
+## Running the Data Services
+
+Run commands from inside `phase1_starter`. Each service has its own Compose file so it can be started and stopped independently.
+
+Create a local `.env` file in `phase1_starter` with a database password. Do not commit this file:
 
 ```env
 POSTGRES_PASSWORD=replace_with_a_local_password
 ```
 
-Start Kafka first. It creates the shared Docker network used by PostgreSQL and Spark:
+Start Kafka first:
 
 ```bash
 docker compose -f docker-compose.kafka.yml up -d
@@ -113,77 +186,65 @@ docker exec air-quality-kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server 
 docker exec air-quality-kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --if-not-exists --topic anomalies --partitions 3 --replication-factor 1
 ```
 
-Start PostgreSQL separately:
+Start PostgreSQL and Spark separately:
 
 ```bash
 docker compose -f docker-compose.postgres.yml up -d
-```
-
-Start the Spark streaming consumer separately:
-
-```bash
 docker compose -f docker-compose.spark.yml up -d
 ```
 
-The Spark consumer is configured to start reading new Kafka messages from the latest offset. Start Spark before running the Kafka producer when performing a fresh streaming test.
+The Spark consumer is configured to read new Kafka messages from the latest offset. Start Spark before running the Kafka producer when performing a fresh streaming test.
 
-### Daily Batch
+### Run Daily Batch Manually
 
-The daily batch job reads measurements from PostgreSQL, calculates daily metrics, and writes them to `daily_metrics`.
+The daily batch job can also be launched independently of Airflow.
 
-On Windows PowerShell, with the Spark container running, execute:
+On Windows PowerShell, with the Spark container running:
 
 ```powershell
 .\run_daily_batch.ps1
 ```
 
-The script processes the previous UTC day by default. The `BATCH_DATE` environment variable can be used by the batch program to select a specific date.
+The script processes the previous UTC day by default. The batch program also supports the `BATCH_DATE` environment variable to select a specific date.
 
 > PostgreSQL initialization scripts run automatically only when the database volume is initialized for the first time. If the volume already exists, check the tables before considering any database reset. Do not remove the PostgreSQL volume unless its data can be safely discarded.
-
-## Phase 2 — Orchestration with Apache Airflow
-
-**Status: Next phase — not implemented yet.**
-
-The goal is to orchestrate the existing Phase 1 pipeline using Airflow and Docker.
-
-Planned tasks:
-
-1. Create a daily DAG to coordinate the daily data pipeline.
-2. Add Airflow Sensors to check for new data and wait for the streaming processing completion signal.
-3. Create a backfill DAG to reprocess historical dates.
-4. Configure email or Slack alerts when tasks fail.
-
-The Airflow DAGs and Airflow Docker Compose configuration will be added in this phase.
 
 ## Phase 3 — Machine Learning Lifecycle
 
 **Status: Planned.**
 
-- Experiment with classification and prediction models using Scikit-learn or XGBoost.
-- Track parameters, metrics, and artifacts with MLflow Tracking.
-- Manage model versions and stages with MLflow Model Registry.
-- Integrate MLflow workflows with Airflow.
-- Build a FastAPI prediction service using the production model.
+Planned work tracked in Jira:
+
+- [KAN-43](https://kamalelbalaidi.atlassian.net/browse/KAN-43) — Prepare the ML dataset.
+- [KAN-44](https://kamalelbalaidi.atlassian.net/browse/KAN-44) — Train an anomaly detection model.
+- [KAN-45](https://kamalelbalaidi.atlassian.net/browse/KAN-45) — PM2.5 forecasting (optional).
+- [KAN-46](https://kamalelbalaidi.atlassian.net/browse/KAN-46) — MLflow Tracking and Model Registry.
+- [KAN-47](https://kamalelbalaidi.atlassian.net/browse/KAN-47) — MLflow–Airflow integration.
+- [KAN-48](https://kamalelbalaidi.atlassian.net/browse/KAN-48) — FastAPI prediction service.
 
 ## Phase 4 — Data Catalog and Visualization
 
 **Status: Planned.**
 
-- Build a data catalog using Amundsen or a simpler alternative.
-- Capture source metadata, data lineage, and data-quality metrics.
-- Create dashboards for air quality, model performance, and DataOps pipeline metrics.
+- [KAN-50](https://kamalelbalaidi.atlassian.net/browse/KAN-50) — Data Catalog (optional).
+- [KAN-51](https://kamalelbalaidi.atlassian.net/browse/KAN-51) — Dashboard.
+
+The intended outcome is a catalog or metadata layer for data sources, lineage, and data-quality metrics, together with dashboards for air quality, model performance, and DataOps pipeline metrics.
 
 ## Team
 
-- **Kamal El Balaidi:** Data Engineering.
-- **Rida Aouini:** Machine Learning and Application.
-- **Both:** Integration, testing, and documentation.
+- Kamal El Balaidi
+- Rida Aouini
+
+Both contributors participate in implementation, integration, testing, and documentation.
 
 ## Project Management
 
-We use Jira to organize and track project tasks:
+Project progress is tracked in Jira using the phase epics:
 
-- [Jira Project](https://kamalelbalaidi.atlassian.net/)
-- [Data Engineering — KAN-15](https://kamalelbalaidi.atlassian.net/browse/KAN-15)
-- [AI & Application — KAN-16](https://kamalelbalaidi.atlassian.net/browse/KAN-16)
+- [Phase 1 — Ingestion and ETL Streaming (KAN-29)](https://kamalelbalaidi.atlassian.net/browse/KAN-29)
+- [Phase 2 — Airflow Orchestration (KAN-32)](https://kamalelbalaidi.atlassian.net/browse/KAN-32)
+- [Phase 3 — ML Lifecycle (KAN-42)](https://kamalelbalaidi.atlassian.net/browse/KAN-42)
+- [Phase 4 — Data Catalog and Visualization (KAN-49)](https://kamalelbalaidi.atlassian.net/browse/KAN-49)
+
+*Jira statuses in this README reflect the project export dated 22 December 2026.*
