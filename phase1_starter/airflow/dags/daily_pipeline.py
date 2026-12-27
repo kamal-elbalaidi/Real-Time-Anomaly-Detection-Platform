@@ -190,7 +190,7 @@ def air_quality_daily_pipeline():
         python_callable=wait_for_streaming_completion,
         poke_interval=SENSOR_POKE_INTERVAL,
         timeout=SENSOR_TIMEOUT,
-        mode="reschedule",
+        mode="poke",
     )
 
     @task(
