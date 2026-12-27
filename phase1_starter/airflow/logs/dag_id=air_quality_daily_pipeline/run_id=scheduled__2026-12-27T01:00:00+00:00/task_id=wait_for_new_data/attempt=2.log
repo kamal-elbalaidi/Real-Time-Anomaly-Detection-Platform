@@ -1,0 +1,2 @@
+{"timestamp":"2026-12-27T23:24:42.841937Z","level":"info","event":"::endgroup::","ti_id":"01a2b9cc-8e8b-7564-80ad-d3add3806038","logger":"task"}
+{"timestamp":"2026-12-27T23:24:44.473007Z","level":"error","event":"Could not reach the Execution API server. Verify the `[core] execution_api_server_url` (or `[api] base_url`) setting points at a reachable Airflow API server.","ti_id":"01a2b9cc-8e8b-7564-80ad-d3add3806038","server":"http://localhost:8080/execution/","error":"timed out","logger":"task"}
