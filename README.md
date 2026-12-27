@@ -100,12 +100,12 @@ The database initialization script creates four tables:
 
 **Status: In Progress.**
 
-The goal of this phase is to orchestrate the existing streaming and batch components using Apache Airflow and Docker.
+The daily orchestration DAG and its data-readiness sensors have been implemented and validated. The remaining Phase 2 work is the historical backfill DAG and failure notifications.
 
 | Jira task | Work | Status |
 |---|---|---|
 | [KAN-41](https://kamalelbalaidi.atlassian.net/browse/KAN-41) | Daily DAG | Done |
-| [KAN-39](https://kamalelbalaidi.atlassian.net/browse/KAN-39) | Airflow Sensors | In Progress |
+| [KAN-39](https://kamalelbalaidi.atlassian.net/browse/KAN-39) | Airflow Sensors | Done |
 | [KAN-40](https://kamalelbalaidi.atlassian.net/browse/KAN-40) | Backfill DAG | To Do |
 | [KAN-38](https://kamalelbalaidi.atlassian.net/browse/KAN-38) | Failure alerts (email/Slack) | To Do |
 
@@ -121,12 +121,18 @@ The DAG is defined in `airflow/dags/daily_pipeline.py`:
 
 **Verification:** On 22 December 2026, both a manual run and a scheduled run completed successfully. The manual test processed nine source readings for that date and produced three per-sensor rows in `daily_metrics`.
 
-### Airflow Sensors — In Progress
+### Airflow Sensors — Completed
 
-The next orchestration step is to add sensors that:
+Two sensors are implemented in `airflow/dags/daily_pipeline.py` and run before the daily batch:
 
-1. Check that new processed data is available.
-2. Wait for streaming results to become stable before starting the daily batch.
+1. `wait_for_new_data` checks PostgreSQL for newly processed sensor readings. It uses `reschedule` mode while waiting.
+2. `wait_for_streaming_completion` waits until the processed-reading count remains unchanged for a 30-second quiet period. It uses `poke` mode so its quiet-period state persists between checks.
+
+The task dependency is:
+
+`wait_for_new_data → wait_for_streaming_completion → run_daily_batch`
+
+**Verification:** The scheduled DAG run `scheduled__2026-12-23T01:00:00+00:00` completed with all three tasks in `success`. The batch processed `2026-12-22`; PostgreSQL contains three rows in `daily_metrics` (one per sensor: `CAP_001`, `CAP_002`, and `CAP_003`), each with 3 readings and 0 anomalies (9 readings total).
 
 Sensor implementation and validation are still in progress; they should not be considered complete yet.
 
