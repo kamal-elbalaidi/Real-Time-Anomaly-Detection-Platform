@@ -1,0 +1,21 @@
+﻿Issue Type,Issue key,Issue id,Summary,Assignee,Assignee Id,Reporter,Reporter Id,Priority,Status,Resolution,Updated,Created,Due date
+Epic,KAN-29,10045,Phase 1 – Ingestion & ETL Streaming,Kamal El balaidi,712020:35e15aab-6d09-4d2a-82d9-25666204406d,Kamal El balaidi,712020:35e15aab-6d09-4d2a-82d9-25666204406d,High,Done,Done,17/Dec/26 10:01 PM,15/Dec/26 9:45 PM,17/Dec/26 12:00 AM
+Task,KAN-31,10047,Kafka Topics & Streaming,Kamal El balaidi,712020:35e15aab-6d09-4d2a-82d9-25666204406d,Kamal El balaidi,712020:35e15aab-6d09-4d2a-82d9-25666204406d,High,Done,Done,15/Dec/26 11:27 PM,15/Dec/26 9:46 PM,15/Dec/26 12:00 AM
+Task,KAN-34,10050,PostgreSQL Storage,Rida aouini,712020:f9c233c6-13e4-48f6-8c30-efca16c68fc7,Kamal El balaidi,712020:35e15aab-6d09-4d2a-82d9-25666204406d,High,Done,Done,17/Dec/26 9:59 PM,15/Dec/26 9:46 PM,16/Dec/26 12:00 AM
+Task,KAN-33,10049,Spark Data Processing,Kamal El balaidi,712020:35e15aab-6d09-4d2a-82d9-25666204406d,Kamal El balaidi,712020:35e15aab-6d09-4d2a-82d9-25666204406d,High,Done,Done,17/Dec/26 9:59 PM,15/Dec/26 9:46 PM,15/Dec/26 12:00 AM
+Task,KAN-30,10046,Python Sensor Simulator,Rida aouini,712020:f9c233c6-13e4-48f6-8c30-efca16c68fc7,Kamal El balaidi,712020:35e15aab-6d09-4d2a-82d9-25666204406d,High,Done,Done,17/Dec/26 10:01 PM,15/Dec/26 9:45 PM,17/Dec/26 12:00 AM
+Epic,KAN-32,10048,phase 2 – Airflow Orchestration,Kamal El balaidi,712020:35e15aab-6d09-4d2a-82d9-25666204406d,Kamal El balaidi,712020:35e15aab-6d09-4d2a-82d9-25666204406d,High,In Progress,,17/Dec/26 10:02 PM,15/Dec/26 9:46 PM,20/Dec/26 12:00 AM
+Epic,KAN-42,10058,Phase 3 – ML Lifecycle,Rida aouini,712020:f9c233c6-13e4-48f6-8c30-efca16c68fc7,Rida aouini,712020:f9c233c6-13e4-48f6-8c30-efca16c68fc7,High,To Do,,15/Dec/26 10:00 PM,15/Dec/26 9:51 PM,
+Task,KAN-41,10057,Daily DAG,Kamal El balaidi,712020:35e15aab-6d09-4d2a-82d9-25666204406d,Kamal El balaidi,712020:35e15aab-6d09-4d2a-82d9-25666204406d,High,Done,Done,22/Dec/26 5:34 PM,15/Dec/26 9:51 PM,18/Dec/26 12:00 AM
+Task,KAN-39,10055,Airflow Sensors,Kamal El balaidi,712020:35e15aab-6d09-4d2a-82d9-25666204406d,Kamal El balaidi,712020:35e15aab-6d09-4d2a-82d9-25666204406d,High,In Progress,,22/Dec/26 12:00 AM,15/Dec/26 9:49 PM,
+Task,KAN-38,10054,Alerts,Rida aouini,712020:f9c233c6-13e4-48f6-8c30-efca16c68fc7,Kamal El balaidi,712020:35e15aab-6d09-4d2a-82d9-25666204406d,High,To Do,,21/Dec/26 11:59 PM,15/Dec/26 9:49 PM,18/Dec/26 12:00 AM
+Task,KAN-40,10056,Backfill DAG,Rida aouini,712020:f9c233c6-13e4-48f6-8c30-efca16c68fc7,Kamal El balaidi,712020:35e15aab-6d09-4d2a-82d9-25666204406d,High,To Do,,22/Dec/26 12:00 AM,15/Dec/26 9:50 PM,
+Task,KAN-48,10064,FastAPI,Rida aouini,712020:f9c233c6-13e4-48f6-8c30-efca16c68fc7,Rida aouini,712020:f9c233c6-13e4-48f6-8c30-efca16c68fc7,Medium,To Do,,15/Dec/26 9:54 PM,15/Dec/26 9:54 PM,
+Task,KAN-47,10063,MLflow–Airflow Integration,Kamal El balaidi,712020:35e15aab-6d09-4d2a-82d9-25666204406d,Rida aouini,712020:f9c233c6-13e4-48f6-8c30-efca16c68fc7,Medium,To Do,,15/Dec/26 9:54 PM,15/Dec/26 9:54 PM,
+Task,KAN-46,10062,- MLflow Tracking & Registry,Rida aouini,712020:f9c233c6-13e4-48f6-8c30-efca16c68fc7,Rida aouini,712020:f9c233c6-13e4-48f6-8c30-efca16c68fc7,Medium,To Do,,15/Dec/26 9:54 PM,15/Dec/26 9:53 PM,
+Task,KAN-45,10061,PM2.5 Forecasting (Optional),Kamal El balaidi,712020:35e15aab-6d09-4d2a-82d9-25666204406d,Rida aouini,712020:f9c233c6-13e4-48f6-8c30-efca16c68fc7,Medium,To Do,,15/Dec/26 9:54 PM,15/Dec/26 9:53 PM,
+Task,KAN-44,10060,Train Anomaly Detection Model,Rida aouini,712020:f9c233c6-13e4-48f6-8c30-efca16c68fc7,Rida aouini,712020:f9c233c6-13e4-48f6-8c30-efca16c68fc7,Medium,To Do,,15/Dec/26 9:54 PM,15/Dec/26 9:53 PM,
+Epic,KAN-49,10065,Phase 4 – Data Catalog & Visualization,Rida aouini,712020:f9c233c6-13e4-48f6-8c30-efca16c68fc7,Rida aouini,712020:f9c233c6-13e4-48f6-8c30-efca16c68fc7,High,To Do,,15/Dec/26 10:00 PM,15/Dec/26 9:59 PM,
+Task,KAN-43,10059,Prepare ML Dataset,Kamal El balaidi,712020:35e15aab-6d09-4d2a-82d9-25666204406d,Rida aouini,712020:f9c233c6-13e4-48f6-8c30-efca16c68fc7,Medium,To Do,,15/Dec/26 9:54 PM,15/Dec/26 9:53 PM,
+Task,KAN-51,10067,Dashboard,,,Rida aouini,712020:f9c233c6-13e4-48f6-8c30-efca16c68fc7,Medium,To Do,,15/Dec/26 10:04 PM,15/Dec/26 10:04 PM,
+Task,KAN-50,10066,Data Catalog (Optional),,,Rida aouini,712020:f9c233c6-13e4-48f6-8c30-efca16c68fc7,Medium,To Do,,15/Dec/26 10:04 PM,15/Dec/26 10:04 PM,
