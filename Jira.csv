@@ -16,6 +16,6 @@ Task,KAN-46,10062,- MLflow Tracking & Registry,Rida aouini,712020:f9c233c6-13e4-
 Task,KAN-45,10061,PM2.5 Forecasting (Optional),Kamal El balaidi,712020:35e15aab-6d09-4d2a-82d9-25666204406d,Rida aouini,712020:f9c233c6-13e4-48f6-8c30-efca16c68fc7,Medium,To Do,,15/Dec/26 9:54 PM,15/Dec/26 9:53 PM,
 Task,KAN-44,10060,Train Anomaly Detection Model,Rida aouini,712020:f9c233c6-13e4-48f6-8c30-efca16c68fc7,Rida aouini,712020:f9c233c6-13e4-48f6-8c30-efca16c68fc7,Medium,To Do,,15/Dec/26 9:54 PM,15/Dec/26 9:53 PM,
 Epic,KAN-49,10065,Phase 4 – Data Catalog & Visualization,Rida aouini,712020:f9c233c6-13e4-48f6-8c30-efca16c68fc7,Rida aouini,712020:f9c233c6-13e4-48f6-8c30-efca16c68fc7,High,To Do,,15/Dec/26 10:00 PM,15/Dec/26 9:59 PM,
-Task,KAN-43,10059,Prepare ML Dataset,Kamal El balaidi,712020:35e15aab-6d09-4d2a-82d9-25666204406d,Rida aouini,712020:f9c233c6-13e4-48f6-8c30-efca16c68fc7,Medium,To Do,,15/Dec/26 9:54 PM,15/Dec/26 9:53 PM,
+Task,KAN-43,10059,Prepare ML Dataset,Kamal El balaidi,712020:35e15aab-6d09-4d2a-82d9-25666204406d,Rida aouini,712020:f9c233c6-13e4-48f6-8c30-efca16c68fc7,Medium,Done,Done,28/Dec/26 10:00 PM,15/Dec/26 9:53 PM,
 Task,KAN-51,10067,Dashboard,,,Rida aouini,712020:f9c233c6-13e4-48f6-8c30-efca16c68fc7,Medium,To Do,,15/Dec/26 10:04 PM,15/Dec/26 10:04 PM,
 Task,KAN-50,10066,Data Catalog (Optional),,,Rida aouini,712020:f9c233c6-13e4-48f6-8c30-efca16c68fc7,Medium,To Do,,15/Dec/26 10:04 PM,15/Dec/26 10:04 PM,

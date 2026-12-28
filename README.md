@@ -232,16 +232,43 @@ Run local unit tests with `python -m unittest discover -s tests` from `phase1_st
 
 ## Phase 3 — Machine Learning Lifecycle
 
-**Status: Planned.**
+**Status: In Progress.**
+
+### KAN-43 — Prepare the ML dataset
+
+The first Phase 3 task now provides a reproducible dataset builder in
+`phase1_starter/src/ml`. It reads the cleaned `sensor_measurements` table and:
+
+- validates timestamps, numeric values and binary anomaly labels;
+- derives `hour` and `day_of_week` features;
+- keeps `detected_anomaly` only as the `anomaly` target, avoiding label leakage;
+- sorts records by time and creates chronological `train`, `validation` and
+  `test` CSV files (70%/15%/15%);
+- writes `metadata.json` with feature names, row counts, excluded rows and
+  anomaly counts.
+
+Install the requirements and run it from `phase1_starter` after PostgreSQL has
+been populated:
+
+```bash
+export POSTGRES_PASSWORD=replace_with_a_local_password
+python -m src.ml.prepare_ml_dataset --output-dir data/ml_dataset
+```
+
+The generated dataset is intentionally ignored by Git because it is derived
+from the database. The metadata and split files are ready to be consumed by
+the model-training task (KAN-44).
 
 Planned work tracked in Jira:
 
-- [KAN-43](https://kamalelbalaidi.atlassian.net/browse/KAN-43) — Prepare the ML dataset.
-- [KAN-44](https://kamalelbalaidi.atlassian.net/browse/KAN-44) — Train an anomaly detection model.
-- [KAN-45](https://kamalelbalaidi.atlassian.net/browse/KAN-45) — PM2.5 forecasting (optional).
-- [KAN-46](https://kamalelbalaidi.atlassian.net/browse/KAN-46) — MLflow Tracking and Model Registry.
-- [KAN-47](https://kamalelbalaidi.atlassian.net/browse/KAN-47) — MLflow–Airflow integration.
-- [KAN-48](https://kamalelbalaidi.atlassian.net/browse/KAN-48) — FastAPI prediction service.
+| Jira task | Work | Status |
+|---|---|---|
+| [KAN-43](https://kamalelbalaidi.atlassian.net/browse/KAN-43) | Prepare the ML dataset | Done |
+| [KAN-44](https://kamalelbalaidi.atlassian.net/browse/KAN-44) | Train an anomaly detection model | To Do |
+| [KAN-45](https://kamalelbalaidi.atlassian.net/browse/KAN-45) | PM2.5 forecasting (optional) | To Do |
+| [KAN-46](https://kamalelbalaidi.atlassian.net/browse/KAN-46) | MLflow Tracking and Model Registry | To Do |
+| [KAN-47](https://kamalelbalaidi.atlassian.net/browse/KAN-47) | MLflow–Airflow integration | To Do |
+| [KAN-48](https://kamalelbalaidi.atlassian.net/browse/KAN-48) | FastAPI prediction service | To Do |
 
 ## Phase 4 — Data Catalog and Visualization
 

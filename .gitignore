@@ -1,3 +1,4 @@
 **/.venv/
 **/__pycache__/
 *.swp
+phase1_starter/data/ml_dataset/
