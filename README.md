@@ -1,66 +1,133 @@
 # Real-Time Air Quality Anomaly Detection Platform
 
-A DataOps/MLOps project for simulating IoT air-quality sensor data, processing readings in real time, detecting anomalies, storing results, and orchestrating daily data processing.
+Three simulated sensors publish air quality readings every second by default. Spark checks each reading for anomalies using rules and stores the results in PostgreSQL. Airflow runs a daily Spark job to summarize readings by sensor and can recompute historical dates.
 
-## Project Overview
+## Project progress
 
-The platform currently simulates readings from three air-quality sensors. Each reading includes measurements such as PM2.5, PM10, NO2, O3, temperature, and humidity.
+| Phase | Status | Scope |
+| --- | --- | --- |
+| 1 · Streaming | Complete | Sensor simulation, Kafka ingestion, Spark processing and PostgreSQL storage |
+| 2 · Orchestration | Complete | Daily scheduling, data readiness checks, historical backfills and failure alerts |
+| 3 · Machine learning | Planned next | Dataset preparation, anomaly model training, MLflow and FastAPI |
+| 4 · Visualization | Planned | Dashboard and optional data catalog |
 
-### Current Data Flow
+**Next milestone** — [Prepare the ML dataset (KAN-43)](https://kamalelbalaidi.atlassian.net/browse/KAN-43). The current web interface is the [Airflow UI](http://localhost:8080) for monitoring workflows. The air quality dashboard is planned for Phase 4.
 
-`Python Sensor Simulator → Kafka → Spark Structured Streaming → PostgreSQL`
+## How readings become daily metrics
 
-1. **Python Sensor Simulator** generates readings for the simulated sensors.
-2. **Apache Kafka** receives the incoming readings in the `raw_data` topic.
-3. **Spark Structured Streaming** parses, validates, and cleans the readings, removes duplicates, applies rule-based anomaly detection, and calculates aggregations.
-4. **PostgreSQL** stores sensor measurements, anomaly records, and aggregated metrics.
-5. **Apache Airflow** orchestrates the daily batch process. The current daily DAG invokes the existing Spark batch job inside the Spark container.
-6. **Daily Batch** calculates per-sensor daily metrics and writes them to the `daily_metrics` table.
+Each reading includes PM2.5, PM10, NO₂, O₃, temperature and humidity. Spark validates and deduplicates incoming readings before applying anomaly rules.
 
-## Technologies
+```mermaid
+flowchart LR
+    S[Python simulator] --> P[Kafka producer] --> K[Kafka raw_data]
+    K --> E[Spark Structured Streaming]
+    E --> D[(PostgreSQL)]
+    D -->|Sensor readings| B[Spark daily batch]
+    A[Airflow] -->|Daily run or backfill| B
+    B -->|daily_metrics| D
+```
 
-- Python
-- Apache Kafka
-- Apache Spark Structured Streaming
-- PostgreSQL
-- Apache Airflow
-- Docker and Docker Compose
-- MLflow, Scikit-learn/XGBoost, and FastAPI (Phase 3 — planned)
-- Data Catalog and dashboard technology (Phase 4 — planned)
+## Running the Data Services
 
-## Repository Structure
+Install Docker with Docker Compose and Python 3. From the repository root, run the following in a Python virtual environment.
+
+```bash
+cd phase1_starter
+python -m pip install -r requirements.txt
+```
+
+Keep this working directory for the commands below. Kafka creates the shared Docker network, so start it first.
+
+Create a local `.env` file in `phase1_starter` with a database password. Do not commit this file:
+
+```env
+POSTGRES_PASSWORD=replace_with_a_local_password
+```
+
+Start Kafka first:
+
+```bash
+docker compose -f docker-compose.kafka.yml up -d
+```
+
+Create the topics:
+
+```bash
+docker exec air-quality-kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --if-not-exists --topic raw_data --partitions 3 --replication-factor 1
+
+docker exec air-quality-kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --if-not-exists --topic processed_data --partitions 3 --replication-factor 1
+
+docker exec air-quality-kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --if-not-exists --topic anomalies --partitions 3 --replication-factor 1
+```
+
+Start PostgreSQL and Spark separately:
+
+```bash
+docker compose -f docker-compose.postgres.yml up -d
+docker compose -f docker-compose.spark.yml up -d
+```
+
+The Spark consumer is configured to read new Kafka messages from the latest offset. Start Spark before running the Kafka producer when performing a fresh streaming test.
+
+### Send a sample and check the results
+
+Once the Spark streaming query is running, publish three batches of simulated data.
+
+```bash
+python src/streaming/kafka_producer.py --max-batches 3 --seed 42
+```
+
+Allow Spark to finish processing, then inspect the latest readings.
+
+```bash
+docker exec air-quality-postgres psql -U admin -d air_quality -c "SELECT sensor_id, timestamp, pm2_5, detected_anomaly FROM sensor_measurements ORDER BY timestamp DESC LIMIT 9;"
+```
+
+Look for recent timestamps from all three sensors. If the table is empty, check `docker logs air-quality-spark` and send another sample once the consumer is ready. Omit `--max-batches 3` to stream continuously until you press Ctrl+C.
+
+### Run Daily Batch Manually
+
+The daily batch job can also be launched independently of Airflow.
+
+On Windows PowerShell, with the Spark container running:
+
+```powershell
+.\run_daily_batch.ps1
+```
+
+The script processes the previous UTC day by default. The batch program also supports the `BATCH_DATE` environment variable to select a specific date.
+
+> PostgreSQL initialization scripts run automatically only when the database volume is initialized for the first time. If the volume already exists, check the tables before considering any database reset. Do not remove the PostgreSQL volume unless its data can be safely discarded.
+
+### Start Airflow
+
+Start Airflow after the data services. Use a UTC date with source readings when triggering the DAG.
+
+Build and start the Airflow service independently:
+
+```bash
+docker compose -f docker-compose.airflow.yml up -d --build
+```
+
+Open the Airflow UI at:
 
 ```text
-Real-Time-Anomaly-Detection-Platform/
-├── .gitignore
-├── LICENSE
-├── README.md
-└── phase1_starter/
-    ├── .gitignore
-    ├── Dockerfile.airflow
-    ├── docker-compose.airflow.yml
-    ├── docker-compose.kafka.yml
-    ├── docker-compose.postgres.yml
-    ├── docker-compose.spark.yml
-    ├── airflow/
-    │   └── dags/
-    │       └── daily_pipeline.py
-    ├── data/
-    │   ├── .gitkeep
-    │   └── simulated_readings.jsonl
-    ├── postgres/
-    │   └── init.sql
-    ├── requirements.txt
-    ├── run_daily_batch.ps1
-    └── src/
-        ├── batch/
-        │   └── daily_batch.py
-        ├── data_generator/
-        │   └── sensor_simulator.py
-        └── streaming/
-            ├── kafka_producer.py
-            └── spark_consumer.py
+http://localhost:8080
 ```
+
+List the available DAGs:
+
+```bash
+docker exec air-quality-airflow airflow dags list
+```
+
+Trigger the daily DAG for a specific date:
+
+```bash
+docker exec air-quality-airflow airflow dags trigger air_quality_daily_pipeline --conf '{"batch_date":"YYYY-MM-DD"}'
+```
+
+The Airflow service uses the Docker socket to invoke the Spark batch job in the existing Spark container. This setup is intended for the local development environment; access to the Docker socket grants significant control over the Docker host.
 
 ## Phase 1 — Ingestion and Streaming ETL
 
@@ -98,7 +165,7 @@ The database initialization script creates four tables:
 
 ## Phase 2 — Orchestration with Apache Airflow
 
-**Status: Implemented.**
+**Status: Completed.**
 
 The daily orchestration DAG and its data-readiness sensors have been implemented and validated. The [integration run](https://github.com/kamal-elbalaidi/Real-Time-Anomaly-Detection-Platform/actions/runs/52192007117) verified both sensors, the daily batch and a two-day backfill against PostgreSQL. It also verified that replay updates existing metrics. External email and Slack delivery require local configuration.
 
@@ -106,10 +173,10 @@ The daily orchestration DAG and its data-readiness sensors have been implemented
 |---|---|---|
 | [KAN-41](https://kamalelbalaidi.atlassian.net/browse/KAN-41) | Daily DAG | Done |
 | [KAN-39](https://kamalelbalaidi.atlassian.net/browse/KAN-39) | Airflow Sensors | Done |
-| [KAN-40](https://kamalelbalaidi.atlassian.net/browse/KAN-40) | Backfill DAG | Implemented |
-| [KAN-38](https://kamalelbalaidi.atlassian.net/browse/KAN-38) | Failure alerts (email/Slack) | Implemented |
+| [KAN-40](https://kamalelbalaidi.atlassian.net/browse/KAN-40) | Backfill DAG | Done |
+| [KAN-38](https://kamalelbalaidi.atlassian.net/browse/KAN-38) | Failure alerts (email/Slack) | Done |
 
-### Implemented: Daily DAG
+### Daily DAG
 
 The DAG is defined in `airflow/dags/daily_pipeline.py`:
 
@@ -121,7 +188,7 @@ The DAG is defined in `airflow/dags/daily_pipeline.py`:
 
 **Verification:** On 22 December 2026, both a manual run and a scheduled run completed successfully. The manual test processed nine source readings for that date and produced three per-sensor rows in `daily_metrics`.
 
-### Airflow Sensors — Completed
+### Airflow Sensors
 
 Two sensors are implemented in `airflow/dags/daily_pipeline.py` and run before the daily batch:
 
@@ -162,85 +229,6 @@ GROUP BY sensor_id, batch_date HAVING COUNT(*) > 1;
 Both DAGs log final task failures and notify configured channels after retries are exhausted. Without channel settings only logs are available. To test delivery in a development environment, trigger a reversed date range. Validation should fail before Spark starts. Check the configured inbox or Slack channel for the run ID.
 
 Run local unit tests with `python -m unittest discover -s tests` from `phase1_starter`.
-
-### Start Airflow
-
-Run these commands from the `phase1_starter` directory. Kafka must be running first because it creates the shared Docker network used by the other services.
-
-Build and start the Airflow service independently:
-
-```bash
-docker compose -f docker-compose.airflow.yml up -d --build
-```
-
-Open the Airflow UI at:
-
-```text
-http://localhost:8080
-```
-
-List the available DAGs:
-
-```bash
-docker exec air-quality-airflow airflow dags list
-```
-
-Trigger the daily DAG for a specific date:
-
-```bash
-docker exec air-quality-airflow airflow dags trigger air_quality_daily_pipeline --conf '{"batch_date":"YYYY-MM-DD"}'
-```
-
-The Airflow service uses the Docker socket to invoke the Spark batch job in the existing Spark container. This setup is intended for the local development environment; access to the Docker socket grants significant control over the Docker host.
-
-## Running the Data Services
-
-Run commands from inside `phase1_starter`. Each service has its own Compose file so it can be started and stopped independently.
-
-Create a local `.env` file in `phase1_starter` with a database password. Do not commit this file:
-
-```env
-POSTGRES_PASSWORD=replace_with_a_local_password
-```
-
-Start Kafka first:
-
-```bash
-docker compose -f docker-compose.kafka.yml up -d
-```
-
-Create the topics:
-
-```bash
-docker exec air-quality-kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --if-not-exists --topic raw_data --partitions 3 --replication-factor 1
-
-docker exec air-quality-kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --if-not-exists --topic processed_data --partitions 3 --replication-factor 1
-
-docker exec air-quality-kafka /opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --create --if-not-exists --topic anomalies --partitions 3 --replication-factor 1
-```
-
-Start PostgreSQL and Spark separately:
-
-```bash
-docker compose -f docker-compose.postgres.yml up -d
-docker compose -f docker-compose.spark.yml up -d
-```
-
-The Spark consumer is configured to read new Kafka messages from the latest offset. Start Spark before running the Kafka producer when performing a fresh streaming test.
-
-### Run Daily Batch Manually
-
-The daily batch job can also be launched independently of Airflow.
-
-On Windows PowerShell, with the Spark container running:
-
-```powershell
-.\run_daily_batch.ps1
-```
-
-The script processes the previous UTC day by default. The batch program also supports the `BATCH_DATE` environment variable to select a specific date.
-
-> PostgreSQL initialization scripts run automatically only when the database volume is initialized for the first time. If the volume already exists, check the tables before considering any database reset. Do not remove the PostgreSQL volume unless its data can be safely discarded.
 
 ## Phase 3 — Machine Learning Lifecycle
 
