@@ -13,7 +13,7 @@ jobs:
       run:
         working-directory: phase1_starter
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - run: python -m unittest discover -s tests
@@ -39,3 +39,11 @@ jobs:
           sql "UPDATE sensor_measurements SET pm2_5=15 WHERE pm2_5=10"
           docker exec orchestrator airflow dags test air_quality_backfill -c '{"start_date":"2026-12-22","end_date":"2026-12-23"}'
           test "$(sql 'SELECT batch_date,avg_pm2_5,total_readings,total_anomalies FROM daily_metrics ORDER BY batch_date')" = $'2026-12-22|15|1|0\n2026-12-23|30|1|1'
+
+      - name: Verify final failure callback without external delivery
+        run: |
+          if docker exec orchestrator airflow dags test air_quality_backfill -c '{"start_date":"2026-12-23","end_date":"2026-12-22"}' > failure.log 2>&1; then
+            cat failure.log
+            exit 1
+          fi
+          grep -F 'Airflow failure | DAG air_quality_backfill | task validate_range' failure.log || { cat failure.log; exit 1; }

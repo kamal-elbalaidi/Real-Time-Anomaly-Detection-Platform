@@ -98,16 +98,16 @@ The database initialization script creates four tables:
 
 ## Phase 2 — Orchestration with Apache Airflow
 
-**Status: In Progress.**
+**Status: Implemented.**
 
-The daily orchestration DAG and its data-readiness sensors have been implemented and validated. Backfill and failure notifications are implemented locally and await integration testing.
+The daily orchestration DAG and its data-readiness sensors have been implemented and validated. The [integration run](https://github.com/kamal-elbalaidi/Real-Time-Anomaly-Detection-Platform/actions/runs/52192007117) verified both sensors, the daily batch and a two-day backfill against PostgreSQL. It also verified that replay updates existing metrics. External email and Slack delivery require local configuration.
 
 | Jira task | Work | Status |
 |---|---|---|
 | [KAN-41](https://kamalelbalaidi.atlassian.net/browse/KAN-41) | Daily DAG | Done |
 | [KAN-39](https://kamalelbalaidi.atlassian.net/browse/KAN-39) | Airflow Sensors | Done |
-| [KAN-40](https://kamalelbalaidi.atlassian.net/browse/KAN-40) | Backfill DAG | To Do (Jira export) |
-| [KAN-38](https://kamalelbalaidi.atlassian.net/browse/KAN-38) | Failure alerts (email/Slack) | To Do (Jira export) |
+| [KAN-40](https://kamalelbalaidi.atlassian.net/browse/KAN-40) | Backfill DAG | Implemented |
+| [KAN-38](https://kamalelbalaidi.atlassian.net/browse/KAN-38) | Failure alerts (email/Slack) | Implemented |
 
 ### Implemented: Daily DAG
 
@@ -280,4 +280,4 @@ Project progress is tracked in Jira using the phase epics:
 - [Phase 3 — ML Lifecycle (KAN-42)](https://kamalelbalaidi.atlassian.net/browse/KAN-42)
 - [Phase 4 — Data Catalog and Visualization (KAN-49)](https://kamalelbalaidi.atlassian.net/browse/KAN-49)
 
-*Jira statuses in this README reflect the project export dated 22 December 2026.*
+*Jira.csv preserves the original export. Phase 2 above reflects implementation progress since that export.*
