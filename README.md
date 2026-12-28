@@ -98,16 +98,16 @@ The database initialization script creates four tables:
 
 ## Phase 2 — Orchestration with Apache Airflow
 
-**Status: In Progress.**
+**Status: Implemented.**
 
-The daily orchestration DAG and its data-readiness sensors have been implemented and validated. The remaining Phase 2 work is the historical backfill DAG and failure notifications.
+The daily orchestration DAG and its data-readiness sensors have been implemented and validated. The [integration run](https://github.com/kamal-elbalaidi/Real-Time-Anomaly-Detection-Platform/actions/runs/52192007117) verified both sensors, the daily batch and a two-day backfill against PostgreSQL. It also verified that replay updates existing metrics. External email and Slack delivery require local configuration.
 
 | Jira task | Work | Status |
 |---|---|---|
 | [KAN-41](https://kamalelbalaidi.atlassian.net/browse/KAN-41) | Daily DAG | Done |
 | [KAN-39](https://kamalelbalaidi.atlassian.net/browse/KAN-39) | Airflow Sensors | Done |
-| [KAN-40](https://kamalelbalaidi.atlassian.net/browse/KAN-40) | Backfill DAG | To Do |
-| [KAN-38](https://kamalelbalaidi.atlassian.net/browse/KAN-38) | Failure alerts (email/Slack) | To Do |
+| [KAN-40](https://kamalelbalaidi.atlassian.net/browse/KAN-40) | Backfill DAG | Implemented |
+| [KAN-38](https://kamalelbalaidi.atlassian.net/browse/KAN-38) | Failure alerts (email/Slack) | Implemented |
 
 ### Implemented: Daily DAG
 
@@ -134,7 +134,34 @@ The task dependency is:
 
 **Verification:** The scheduled DAG run `scheduled__2026-12-23T01:00:00+00:00` completed with all three tasks in `success`. The batch processed `2026-12-22`; PostgreSQL contains three rows in `daily_metrics` (one per sensor: `CAP_001`, `CAP_002`, and `CAP_003`), each with 3 readings and 0 anomalies (9 readings total).
 
-Sensor implementation and validation are still in progress; they should not be considered complete yet.
+### Historical backfill and failure notifications
+
+From `phase1_starter`, start the existing PostgreSQL and Spark services and ensure the source measurements are loaded. Configure either or both channels in the ignored local `.env` file before recreating Airflow.
+
+- Slack uses `SLACK_WEBHOOK_URL` from a Slack incoming webhook.
+- Email uses `ALERT_TO`, `ALERT_SMTP_HOST`, `ALERT_SMTP_USER`, `ALERT_SMTP_PASSWORD` and optionally `ALERT_FROM` (defaults to the username). SMTP uses STARTTLS on port 587.
+
+```powershell
+docker compose -f docker-compose.airflow.yml up -d --force-recreate
+docker exec air-quality-airflow airflow dags list-import-errors
+```
+
+In Airflow, enable and trigger `air_quality_backfill` manually with this JSON configuration.
+
+```json
+{"start_date": "2026-12-22", "end_date": "2026-12-23"}
+```
+
+Both UTC dates are included. Split longer periods into runs of at most 366 days. Each mapped task runs the existing Spark batch for one date, one task at a time, with two retries. Days without readings produce no new rows. Repeat the run and check that the following query returns no duplicates.
+
+```sql
+SELECT sensor_id, batch_date, COUNT(*) FROM daily_metrics
+GROUP BY sensor_id, batch_date HAVING COUNT(*) > 1;
+```
+
+Both DAGs log final task failures and notify configured channels after retries are exhausted. Without channel settings only logs are available. To test delivery in a development environment, trigger a reversed date range. Validation should fail before Spark starts. Check the configured inbox or Slack channel for the run ID.
+
+Run local unit tests with `python -m unittest discover -s tests` from `phase1_starter`.
 
 ### Start Airflow
 
@@ -253,4 +280,4 @@ Project progress is tracked in Jira using the phase epics:
 - [Phase 3 — ML Lifecycle (KAN-42)](https://kamalelbalaidi.atlassian.net/browse/KAN-42)
 - [Phase 4 — Data Catalog and Visualization (KAN-49)](https://kamalelbalaidi.atlassian.net/browse/KAN-49)
 
-*Jira statuses in this README reflect the project export dated 22 December 2026.*
+*Jira.csv preserves the original export. Phase 2 above reflects implementation progress since that export.*

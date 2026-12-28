@@ -1,0 +1,49 @@
+name: Phase 2 integration
+on:
+  push:
+    branches: [feature/kan-40-kan-38, main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  airflow:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: phase1_starter
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: python -m unittest discover -s tests
+      - name: Start isolated services
+        run: |
+          export POSTGRES_PASSWORD="$(openssl rand -hex 16)"
+          docker network create phase1_starter_default
+          docker compose -f docker-compose.postgres.yml up -d
+          docker compose -f docker-compose.spark.yml run -d --name air-quality-spark --entrypoint sleep spark infinity
+          docker build -f Dockerfile.airflow -t phase2-airflow .
+          docker run -d --name orchestrator --group-add "$(stat -c %g /var/run/docker.sock)" \
+            -v /var/run/docker.sock:/var/run/docker.sock \
+            -v "$PWD/airflow/dags:/opt/airflow/dags:ro" \
+            -e AIRFLOW__CORE__LOAD_EXAMPLES=False phase2-airflow bash -c 'sleep infinity'
+          docker exec orchestrator airflow db migrate
+      - name: Test daily processing, historical replay and idempotency
+        run: |
+          sql() { docker exec air-quality-postgres psql -v ON_ERROR_STOP=1 -U admin -d air_quality -Atc "$1"; }
+          sql "INSERT INTO sensor_measurements(sensor_id,timestamp,pm2_5,detected_anomaly) VALUES
+            ('ci','2026-12-22 23:59:00+00',10,0),('ci','2026-12-23 00:00:00+00',30,1)"
+          docker exec orchestrator airflow dags test air_quality_daily_pipeline -c '{"batch_date":"2026-12-22"}'
+          test "$(sql 'SELECT count(*) FROM daily_metrics')" = 1
+          sql "UPDATE sensor_measurements SET pm2_5=15 WHERE pm2_5=10"
+          docker exec orchestrator airflow dags test air_quality_backfill -c '{"start_date":"2026-12-22","end_date":"2026-12-23"}'
+          test "$(sql 'SELECT batch_date,avg_pm2_5,total_readings,total_anomalies FROM daily_metrics ORDER BY batch_date')" = $'2026-12-22|15|1|0\n2026-12-23|30|1|1'
+
+      - name: Verify final failure callback without external delivery
+        run: |
+          if docker exec orchestrator airflow dags test air_quality_backfill -c '{"start_date":"2026-12-23","end_date":"2026-12-22"}' > failure.log 2>&1; then
+            cat failure.log
+            exit 1
+          fi
+          grep -F 'Airflow failure | DAG air_quality_backfill | task validate_range' failure.log || { cat failure.log; exit 1; }
