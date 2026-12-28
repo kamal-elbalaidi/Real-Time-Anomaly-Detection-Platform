@@ -3,6 +3,9 @@ import subprocess
 
 import pendulum
 
+from air_quality_batch import submit_batch
+from air_quality_alerts import notify_failure
+
 from airflow.sdk import dag, task, get_current_context
 from airflow.providers.standard.sensors.python import PythonSensor
 
@@ -168,6 +171,7 @@ def wait_for_streaming_completion(**context):
     max_active_runs=1,
     default_args={
         "owner": "kamal",
+        "on_failure_callback": notify_failure,
         "retries": 2,
         "retry_delay": timedelta(minutes=5),
     },
@@ -201,45 +205,7 @@ def air_quality_daily_pipeline():
         context = get_current_context()
         batch_date = get_batch_date(context)
 
-        print(f"Starting Daily Batch for: {batch_date}")
-
-        command = [
-            "docker",
-            "exec",
-            "-e",
-            f"BATCH_DATE={batch_date}",
-            "air-quality-spark",
-            "/opt/spark/bin/spark-submit",
-            "--master",
-            "local[2]",
-            "--conf",
-            "spark.jars.ivy=/tmp/.ivy2",
-            "--packages",
-            "org.postgresql:postgresql:42.7.5",
-            "/app/src/batch/daily_batch.py",
-        ]
-
-        result = subprocess.run(
-            command,
-            capture_output=True,
-            text=True,
-            timeout=3600,
-            check=False,
-        )
-
-        if result.stdout:
-            print(result.stdout)
-
-        if result.stderr:
-            print(result.stderr)
-
-        if result.returncode != 0:
-            raise RuntimeError(
-                f"Daily Batch failed with exit code {result.returncode}"
-            )
-
-        print(f"Daily Batch completed successfully for {batch_date}")
-        return batch_date
+        return submit_batch(batch_date)
 
     batch_task = run_daily_batch()
 
