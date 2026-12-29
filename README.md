@@ -8,10 +8,10 @@ Three simulated sensors publish air quality readings every second by default. Sp
 | --- | --- | --- |
 | 1 · Streaming | Complete | Sensor simulation, Kafka ingestion, Spark processing and PostgreSQL storage |
 | 2 · Orchestration | Complete | Daily scheduling, data readiness checks, historical backfills and failure alerts |
-| 3 · Machine learning | In progress | Dataset preparation, anomaly model training, MLflow and FastAPI |
+| 3 · Machine learning | Complete | Dataset preparation, anomaly model training, MLflow and FastAPI |
 | 4 · Visualization | Planned | Dashboard and optional data catalog |
 
-**Next milestone** — [Integrate MLflow with Airflow (KAN-47)](https://kamalelbalaidi.atlassian.net/browse/KAN-47). The current web interface is the [Airflow UI](http://localhost:8080) for monitoring workflows. The air quality dashboard is planned for Phase 4.
+**Next milestone** — [Build the air quality dashboard (KAN-51)](https://kamalelbalaidi.atlassian.net/browse/KAN-51).
 
 ## How readings become daily metrics
 
@@ -232,7 +232,7 @@ Run local unit tests with `python -m unittest discover -s tests` from `phase1_st
 
 ## Phase 3 — Machine Learning Lifecycle
 
-**Status: In Progress.**
+**Status: Completed.**
 
 ### KAN-43 — Prepare the ML dataset
 
@@ -347,6 +347,43 @@ The task requires PostgreSQL to be running and populated. Inspect the run in
 the Airflow UI at `http://localhost:8080`; the persisted MLflow database and
 artifacts remain local and ignored by Git.
 
+### KAN-48 — FastAPI anomaly predictions
+
+Run from `phase1_starter` with Python 3.12. For a local demo, use a clean
+shell with no MLflow URI overrides. Train on simulated data and select the
+exact version returned by that run.
+
+```bash
+python -m pip install -r requirements-api.txt
+python -m src.ml.demo_dataset
+python -m src.ml.train_anomaly --dataset-dir artifacts/demo/dataset --output-dir artifacts/demo/run --mlflow
+export MODEL_URI=$(python -c 'import json; print(json.load(open("artifacts/demo/run/metrics.json"))["mlflow"]["model_uri"])')
+python -m uvicorn src.api:app --host 127.0.0.1 --port 8000
+```
+
+Open [Swagger UI](http://127.0.0.1:8000/docs) or use another terminal.
+
+```bash
+curl http://127.0.0.1:8000/health
+curl -X POST http://127.0.0.1:8000/predict -H 'Content-Type: application/json' \
+  -d '{"sensor_id":"CAP_001","timestamp":"2026-01-09T20:30:00Z","latitude":33.8938,"longitude":-5.5473,"pm2_5":23.73,"pm10":53.26,"no2":46.66,"o3":88.19,"temperature":17.64,"humidity":44}'
+```
+
+The response includes the sensor ID, `detected_anomaly` (0 normal, 1 anomalous),
+the classifier's positive-class probability and the model URI. Send only the
+fields shown. The service derives hour and weekday in the supplied time zone
+as in training. Invalid readings return HTTP 422.
+
+For an existing registry, skip demo training. Set `MLFLOW_TRACKING_URI` and
+`MODEL_URI` (for example `models:/air-quality-anomaly/2`) before startup.
+For the Airflow DAG, use the version from XCom and ensure the API can access
+the same database and artifacts at their container paths. The default host
+demo registry is separate. Restart to change versions. Startup fails if the
+model is missing or incompatible. Keep this unauthenticated service local.
+
+Run `python -m unittest discover -s ml_tests -v` to check predictions against
+the trained classifier, input validation and registry loading.
+
 Phase 3 tasks
 
 | Jira task | Work | Status |
@@ -356,7 +393,7 @@ Phase 3 tasks
 | [KAN-45](https://kamalelbalaidi.atlassian.net/browse/KAN-45) | PM2.5 forecasting (optional) | Done |
 | [KAN-46](https://kamalelbalaidi.atlassian.net/browse/KAN-46) | MLflow Tracking and Model Registry | Done |
 | [KAN-47](https://kamalelbalaidi.atlassian.net/browse/KAN-47) | MLflow–Airflow integration | Done |
-| [KAN-48](https://kamalelbalaidi.atlassian.net/browse/KAN-48) | FastAPI prediction service | To Do |
+| [KAN-48](https://kamalelbalaidi.atlassian.net/browse/KAN-48) | FastAPI prediction service | Done |
 
 ## Phase 4 — Data Catalog and Visualization
 
