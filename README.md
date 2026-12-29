@@ -259,12 +259,20 @@ The generated dataset is intentionally ignored by Git because it is derived
 from the database. The metadata and split files are ready to be consumed by
 the model-training task (KAN-44).
 
+### KAN-44 — Train the anomaly classifier
+
+See the [training guide](phase1_starter/src/ml/README.md) for the scikit-learn
+pipeline, saved model contract and offline simulation. The NumPy benchmark
+selected logistic regression on a validation F1 tie. On 450 simulated test
+readings it detected 17 of 18 rule-labelled anomalies with no false alarms.
+PostgreSQL evaluation is still pending.
+
 Planned work tracked in Jira:
 
 | Jira task | Work | Status |
 |---|---|---|
 | [KAN-43](https://kamalelbalaidi.atlassian.net/browse/KAN-43) | Prepare the ML dataset | Done |
-| [KAN-44](https://kamalelbalaidi.atlassian.net/browse/KAN-44) | Train an anomaly detection model | To Do |
+| [KAN-44](https://kamalelbalaidi.atlassian.net/browse/KAN-44) | Train an anomaly detection model | Simulation verified |
 | [KAN-45](https://kamalelbalaidi.atlassian.net/browse/KAN-45) | PM2.5 forecasting (optional) | To Do |
 | [KAN-46](https://kamalelbalaidi.atlassian.net/browse/KAN-46) | MLflow Tracking and Model Registry | To Do |
 | [KAN-47](https://kamalelbalaidi.atlassian.net/browse/KAN-47) | MLflow–Airflow integration | To Do |

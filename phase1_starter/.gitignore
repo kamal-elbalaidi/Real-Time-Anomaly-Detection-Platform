@@ -4,3 +4,4 @@ checkpoints/
 test_duplicates.py
 __pycache__/
 .env
+artifacts/
