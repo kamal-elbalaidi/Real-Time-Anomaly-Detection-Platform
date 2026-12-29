@@ -9,9 +9,9 @@ Three simulated sensors publish air quality readings every second by default. Sp
 | 1 · Streaming | Complete | Sensor simulation, Kafka ingestion, Spark processing and PostgreSQL storage |
 | 2 · Orchestration | Complete | Daily scheduling, data readiness checks, historical backfills and failure alerts |
 | 3 · Machine learning | Complete | Dataset preparation, anomaly model training, MLflow and FastAPI |
-| 4 · Visualization | Planned | Dashboard and optional data catalog |
+| 4 · Visualization | In progress | Dashboard and optional data catalog |
 
-**Next milestone** — [Build the air quality dashboard (KAN-51)](https://kamalelbalaidi.atlassian.net/browse/KAN-51).
+**Dashboard** — [Run AirScope locally](#kan-51--airscope-dashboard).
 
 ## How readings become daily metrics
 
@@ -397,11 +397,35 @@ Phase 3 tasks
 
 ## Phase 4 — Data Catalog and Visualization
 
-**Status: Planned.**
+**Status: In progress.**
 
 - [KAN-50](https://kamalelbalaidi.atlassian.net/browse/KAN-50) — Data Catalog (optional).
-- [KAN-51](https://kamalelbalaidi.atlassian.net/browse/KAN-51) — Dashboard.
+- [KAN-51](https://kamalelbalaidi.atlassian.net/browse/KAN-51) — Dashboard (implemented).
 
+### KAN-51 — AirScope dashboard
+
+From `phase1_starter`, run the following with Python 3.12 in Bash.
+
+```bash
+python -m pip install -r requirements-dashboard.txt
+DASHBOARD_DEMO=1 python -m uvicorn src.dashboard:app --port 3000
+```
+
+Open [AirScope](http://127.0.0.1:3000). Demo mode generates illustrative
+readings for three stations. To show stored readings instead, stop the demo,
+set `DATABASE_URL` to your PostgreSQL 16 connection string in the shell and
+run `python -m uvicorn src.dashboard:app --port 3000` without the demo flag.
+Use a read-only account with access to `sensor_measurements`. Keep credentials
+out of Git. Database failures are displayed explicitly.
+
+Select a station or UTC date, compare averages and export the latest readings
+as CSV. The coordinate plot shows relative positions. Orange markers flag
+intervals with any rule-based anomaly across the selection, regardless of
+which pollutant is displayed. The last 1, 6 or 24 hours refresh every 30 seconds.
+
+Start the optional KAN-48 server on localhost port 8000 to use **Predict**
+on a station's latest reading. The dashboard works independently without it.
+Run `python -m unittest discover -s dashboard_tests` to test the dashboard.
 The intended outcome is a catalog or metadata layer for data sources, lineage, and data-quality metrics, together with dashboards for air quality, model performance, and DataOps pipeline metrics.
 
 ## Team

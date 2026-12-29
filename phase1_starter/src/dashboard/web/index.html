@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AirScope · Air quality</title>
+<link rel="stylesheet" href="style.css">
+<header><nav><strong><svg viewBox="0 0 36 32" width="36" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="3"><path d="M3 10H17a4 4 0 1 0-4-4M1 16H28a5 5 0 1 0-5-5M6 22H21a4 4 0 1 1-4 4"/></svg>AirScope</strong><a href="#overview">Overview</a><a href="#stations">Stations</a><a href="#readings">Readings</a><span id="source">Connecting…</span></nav></header>
+<main id="overview">
+<div class="bar"><div><h1>Air quality overview</h1><div id="status" role="status">Loading measurements…</div></div>
+<div class="controls"><select id="station" aria-label="Station"><option value="">All stations</option></select><select id="range" aria-label="Time range"><option value="1">Last hour</option><option value="6">Last 6 hours</option><option value="24" selected>Last 24 hours</option><option value="date">Specific date</option></select><input type="date" id="day" aria-label="UTC date" hidden><button id="refresh" aria-label="Refresh"><svg width="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 10A8 8 0 1 0 19 16M20 4v6h-6"/></svg></button></div></div>
+<p id="error" role="alert" hidden></p>
+<div id="content" hidden>
+<div id="cards"></div>
+<div class="grid">
+<section><div class="bar"><h2>Pollutant trends</h2><div id="tabs"></div></div>
+<div class="legend"><i></i><span id="metric"></span> &nbsp; <i class="orange"></i>Flagged interval</div>
+<div id="chart"></div><div id="summary"></div></section>
+<section id="stations"><div class="bar"><h2>Station locations</h2><small>Meknès, MA</small></div>
+<div id="map"></div><div id="list"></div></section>
+</div>
+<section id="readings"><div class="bar"><h2>Latest readings</h2><button id="export">↓ &nbsp; CSV</button></div>
+<div class="scroll"><table><thead><tr><th>Station</th><th>Time (UTC)</th><th>PM2.5</th><th>PM10</th><th>NO₂</th><th>O₃</th><th>Temp.</th><th>Humidity</th><th>Rule flag</th><th>ML model</th></tr></thead><tbody id="body"></tbody></table></div>
+<div id="prediction" role="status"></div></section>
+<footer>Concentrations in µg/m³ · Times in UTC · Auto-refresh every 30 seconds</footer></div>
+</main><script src="app.js"></script></html>
