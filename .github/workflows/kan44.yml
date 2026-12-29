@@ -1,0 +1,89 @@
+name: Anomaly model training
+on:
+  push:
+    branches: [feature/kan-44-anomaly-model, main]
+    paths:
+      - 'phase1_starter/src/ml/**'
+      - 'phase1_starter/src/data_generator/**'
+      - 'phase1_starter/ml_tests/**'
+      - 'phase1_starter/requirements-ml.txt'
+      - 'phase1_starter/postgres/init.sql'
+      - '.github/workflows/kan44.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: air_quality
+          POSTGRES_USER: admin
+          POSTGRES_PASSWORD: ci-only
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U admin -d air_quality"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    defaults:
+      run:
+        working-directory: phase1_starter
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r requirements-ml.txt 'psycopg2-binary>=2.9,<3'
+      - run: python -m unittest discover -s tests -v
+      - run: python -m unittest discover -s ml_tests -v
+      - name: Train on simulated readings via disposable PostgreSQL
+        env:
+          POSTGRES_HOST: 127.0.0.1
+          POSTGRES_PORT: ${{ job.services.postgres.ports[5432] }}
+          POSTGRES_PASSWORD: ci-only
+        run: |
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          import psycopg2
+          from psycopg2.extras import execute_values
+          from src.ml.demo_dataset import simulated_rows
+
+          rows = list(simulated_rows())
+          columns = list(rows[0])
+          with psycopg2.connect(host=os.environ["POSTGRES_HOST"], port=os.environ["POSTGRES_PORT"],
+                                dbname="air_quality", user="admin", password=os.environ["POSTGRES_PASSWORD"]) as db:
+              with db.cursor() as cur:
+                  cur.execute(Path("postgres/init.sql").read_text())
+                  execute_values(cur, f"INSERT INTO sensor_measurements ({','.join(columns)}) VALUES %s",
+                                 [tuple(row[c] for c in columns) for row in rows])
+          PY
+          python -m src.ml.prepare_ml_dataset --output-dir artifacts/demo/dataset
+          python -m src.ml.train_anomaly --dataset-dir artifacts/demo/dataset --output-dir artifacts/demo/model
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          import joblib
+          from src.ml.train_anomaly import load_splits, evaluate
+
+          root = Path("artifacts/demo")
+          splits, metadata = load_splits(root / "dataset")
+          assert metadata["row_counts"] == {"train": 2100, "validation": 450, "test": 450}
+          model = joblib.load(root / "model/model.joblib")
+          path = root / "model/metrics.json"
+          report = json.loads(path.read_text())
+          assert evaluate(model, *splits["test"]) == report["test"]
+          report["dataset"]["origin"] = "simulator_with_spark_rules"
+          path.write_text(json.dumps(report, indent=2) + "\n")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: simulated-anomaly-model
+          path: phase1_starter/artifacts/demo/model/
+          if-no-files-found: error
+          retention-days: 14

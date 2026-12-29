@@ -8,10 +8,10 @@ Three simulated sensors publish air quality readings every second by default. Sp
 | --- | --- | --- |
 | 1 · Streaming | Complete | Sensor simulation, Kafka ingestion, Spark processing and PostgreSQL storage |
 | 2 · Orchestration | Complete | Daily scheduling, data readiness checks, historical backfills and failure alerts |
-| 3 · Machine learning | Planned next | Dataset preparation, anomaly model training, MLflow and FastAPI |
+| 3 · Machine learning | In progress | Dataset preparation, anomaly model training, MLflow and FastAPI |
 | 4 · Visualization | Planned | Dashboard and optional data catalog |
 
-**Next milestone** — [Prepare the ML dataset (KAN-43)](https://kamalelbalaidi.atlassian.net/browse/KAN-43). The current web interface is the [Airflow UI](http://localhost:8080) for monitoring workflows. The air quality dashboard is planned for Phase 4.
+**Next milestone** — [Track and register models with MLflow (KAN-46)](https://kamalelbalaidi.atlassian.net/browse/KAN-46). The current web interface is the [Airflow UI](http://localhost:8080) for monitoring workflows. The air quality dashboard is planned for Phase 4.
 
 ## How readings become daily metrics
 
@@ -259,12 +259,23 @@ The generated dataset is intentionally ignored by Git because it is derived
 from the database. The metadata and split files are ready to be consumed by
 the model-training task (KAN-44).
 
+### KAN-44 — Train the anomaly classifier
+
+See the [training guide](phase1_starter/src/ml/README.md) for the scikit-learn
+pipeline, saved model contract and offline simulation. The [integration run](https://github.com/kamal-elbalaidi/Real-Time-Anomaly-Detection-Platform/actions/runs/52419582230)
+processed 3,000 simulated readings through PostgreSQL 16 and the KAN-43
+extractor. Both classifiers achieved 1.0 validation F1. Logistic regression
+won the tie and detected 17 of 18 rule-labelled anomalies in 450 held-out
+readings, with no false alarms (F1 0.9714). Reloading the Joblib pipeline
+reproduced the same metrics. This evaluates agreement with Spark rules on
+synthetic data. Field performance remains unknown.
+
 Planned work tracked in Jira:
 
 | Jira task | Work | Status |
 |---|---|---|
 | [KAN-43](https://kamalelbalaidi.atlassian.net/browse/KAN-43) | Prepare the ML dataset | Done |
-| [KAN-44](https://kamalelbalaidi.atlassian.net/browse/KAN-44) | Train an anomaly detection model | To Do |
+| [KAN-44](https://kamalelbalaidi.atlassian.net/browse/KAN-44) | Train an anomaly detection model | Done |
 | [KAN-45](https://kamalelbalaidi.atlassian.net/browse/KAN-45) | PM2.5 forecasting (optional) | To Do |
 | [KAN-46](https://kamalelbalaidi.atlassian.net/browse/KAN-46) | MLflow Tracking and Model Registry | To Do |
 | [KAN-47](https://kamalelbalaidi.atlassian.net/browse/KAN-47) | MLflow–Airflow integration | To Do |
