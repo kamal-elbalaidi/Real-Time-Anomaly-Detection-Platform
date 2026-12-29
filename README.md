@@ -327,6 +327,26 @@ Keep the local SQLite database and artifact directory together. Set
 `python -m unittest discover -s ml_tests` with tracking dependencies installed
 to verify versioning and prediction parity in an isolated temporary registry.
 
+### KAN-47 — MLflow–Airflow integration
+
+Airflow now provides the `air_quality_mlflow_training` DAG and a custom
+`MLflowTrainingOperator`. The operator prepares the PostgreSQL dataset, trains
+the selected classifier with `--mlflow`, and pushes the run ID and registered
+model URI to XCom. The Airflow image installs the tracking dependencies,
+mounts the project source, and persists the SQLite MLflow registry and model
+artifacts under `phase1_starter/ml_runs/`.
+
+Rebuild Airflow and trigger the DAG manually:
+
+```bash
+docker compose -f docker-compose.airflow.yml up -d --build
+docker exec air-quality-airflow airflow dags trigger air_quality_mlflow_training
+```
+
+The task requires PostgreSQL to be running and populated. Inspect the run in
+the Airflow UI at `http://localhost:8080`; the persisted MLflow database and
+artifacts remain local and ignored by Git.
+
 Phase 3 tasks
 
 | Jira task | Work | Status |
@@ -335,7 +355,7 @@ Phase 3 tasks
 | [KAN-44](https://kamalelbalaidi.atlassian.net/browse/KAN-44) | Train an anomaly detection model | Done |
 | [KAN-45](https://kamalelbalaidi.atlassian.net/browse/KAN-45) | PM2.5 forecasting (optional) | Done |
 | [KAN-46](https://kamalelbalaidi.atlassian.net/browse/KAN-46) | MLflow Tracking and Model Registry | Done |
-| [KAN-47](https://kamalelbalaidi.atlassian.net/browse/KAN-47) | MLflow–Airflow integration | To Do |
+| [KAN-47](https://kamalelbalaidi.atlassian.net/browse/KAN-47) | MLflow–Airflow integration | Done |
 | [KAN-48](https://kamalelbalaidi.atlassian.net/browse/KAN-48) | FastAPI prediction service | To Do |
 
 ## Phase 4 — Data Catalog and Visualization

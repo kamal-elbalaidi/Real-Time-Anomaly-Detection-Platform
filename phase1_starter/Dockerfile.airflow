@@ -9,3 +9,6 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 USER airflow
+
+COPY requirements-tracking.txt /tmp/requirements-tracking.txt
+RUN pip install --no-cache-dir -r /tmp/requirements-tracking.txt

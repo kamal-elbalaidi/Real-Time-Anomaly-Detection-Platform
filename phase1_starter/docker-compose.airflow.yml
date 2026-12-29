@@ -22,12 +22,19 @@ services:
       AIRFLOW_HOME: /opt/airflow
       AIRFLOW__CORE__LOAD_EXAMPLES: "False"
       DOCKER_HOST: unix:///var/run/docker.sock
+      POSTGRES_HOST: air-quality-postgres
+      POSTGRES_DB: air_quality
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}"
+      MLFLOW_TRACKING_URI: sqlite:////opt/project/runs/mlflow.db
 
     volumes:
       - airflow_home:/opt/airflow
       - ./airflow/dags:/opt/airflow/dags
       - ./airflow/logs:/opt/airflow/logs
       - ./airflow/plugins:/opt/airflow/plugins
+      - ./src:/opt/project/src
+      - ./ml_runs:/opt/project/runs
       - /var/run/docker.sock:/var/run/docker.sock
 
     ports:
