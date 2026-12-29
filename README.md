@@ -270,13 +270,35 @@ readings, with no false alarms (F1 0.9714). Reloading the Joblib pipeline
 reproduced the same metrics. This evaluates agreement with Spark rules on
 synthetic data. Field performance remains unknown.
 
+### KAN-45 — PM2.5 forecasting (optional)
+
+The optional forecasting task is implemented in
+`phase1_starter/src/ml/forecast_pm25.py`. It builds one-step-ahead examples
+per sensor from the chronological KAN-43 splits, using the current PM2.5
+reading, two lagged readings, a three-reading rolling mean and the current
+weather measurements. A ridge linear regression is evaluated against a
+persistence baseline using validation and held-out test MAE/RMSE.
+
+Run it after preparing the dataset:
+
+```bash
+python -m src.ml.forecast_pm25 \
+  --dataset-dir data/ml_dataset \
+  --output-dir artifacts/pm25_forecast
+```
+
+The command writes `model.json` and `metrics.json`. Forecast artifacts are
+ignored because they are generated from the database. This task forecasts the
+next available sensor reading; it does not claim an hourly forecast when the
+sensor sampling interval changes.
+
 Planned work tracked in Jira:
 
 | Jira task | Work | Status |
 |---|---|---|
 | [KAN-43](https://kamalelbalaidi.atlassian.net/browse/KAN-43) | Prepare the ML dataset | Done |
 | [KAN-44](https://kamalelbalaidi.atlassian.net/browse/KAN-44) | Train an anomaly detection model | Done |
-| [KAN-45](https://kamalelbalaidi.atlassian.net/browse/KAN-45) | PM2.5 forecasting (optional) | To Do |
+| [KAN-45](https://kamalelbalaidi.atlassian.net/browse/KAN-45) | PM2.5 forecasting (optional) | Done |
 | [KAN-46](https://kamalelbalaidi.atlassian.net/browse/KAN-46) | MLflow Tracking and Model Registry | To Do |
 | [KAN-47](https://kamalelbalaidi.atlassian.net/browse/KAN-47) | MLflow–Airflow integration | To Do |
 | [KAN-48](https://kamalelbalaidi.atlassian.net/browse/KAN-48) | FastAPI prediction service | To Do |

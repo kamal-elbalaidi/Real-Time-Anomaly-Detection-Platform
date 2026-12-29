@@ -34,6 +34,28 @@ Use `predict(X)` for classes and `predict_proba(X)[:, 1]` for anomaly scores.
 These labels reproduce Spark's pollutant thresholds. They do not establish
 independent detection of air-quality events or humidity outliers.
 
+## KAN-45 · Optional PM2.5 forecasting
+
+The forecasting task is independent from the binary anomaly classifier. It
+creates one-step-ahead examples per sensor from the chronological KAN-43 CSV
+splits and fits a ridge linear regression using:
+
+- current PM2.5, the previous two PM2.5 readings and their three-reading mean;
+- current PM10, NO₂, O₃, temperature and humidity;
+- hour and day of week.
+
+Run:
+
+```sh
+python -m src.ml.forecast_pm25 \
+  --dataset-dir data/ml_dataset \
+  --output-dir artifacts/pm25_forecast
+```
+
+`metrics.json` reports validation and held-out test MAE/RMSE for the model and
+for a persistence baseline (the current PM2.5 value). `model.json` contains the
+ordered features and coefficients needed to reproduce the forecast.
+
 ## Reproducible simulation and tests
 
 ```sh
@@ -41,6 +63,8 @@ python -m src.ml.demo_dataset
 python -m src.ml.train_anomaly --dataset-dir artifacts/demo/dataset --output-dir artifacts/demo/model
 python -m unittest discover -s ml_tests -v
 ```
+
+The test suite also covers the KAN-45 feature construction and forecast model.
 
 The simulator generates 3,000 observations, applying the Phase 1 detection
 rules and KAN-43 data preparation. Its artifacts are isolated from PostgreSQL
