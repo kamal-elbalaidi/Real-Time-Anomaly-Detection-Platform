@@ -72,7 +72,7 @@ def evaluate(model, x, y):
     }
 
 
-def train(dataset_dir: Path, output_dir: Path, seed: int = 42):
+def train(dataset_dir: Path, output_dir: Path, seed: int = 42, *, tracking=False):
     splits, metadata = load_splits(dataset_dir)
     candidates = {
         "logistic_regression": make_pipeline(
@@ -101,6 +101,10 @@ def train(dataset_dir: Path, output_dir: Path, seed: int = 42):
         "test": evaluate(best, *splits["test"]),
     }
     output_dir.mkdir(exist_ok=True, parents=True)
+    if tracking:
+        from .tracking import track
+
+        report["mlflow"] = track(best, report, splits["train"][0][:5])
     joblib.dump(best, output_dir / "model.joblib", compress=3)
     (output_dir / "metrics.json").write_text(
         json.dumps(report, indent=2, allow_nan=False) + "\n", encoding="utf-8"
@@ -113,9 +117,10 @@ def main():
     parser.add_argument("--dataset-dir", type=Path, default=Path("data/ml_dataset"))
     parser.add_argument("--output-dir", type=Path, default=Path("artifacts/anomaly"))
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--mlflow", action="store_true", help="Track and register the winner")
     args = parser.parse_args()
     try:
-        report = train(args.dataset_dir, args.output_dir, args.seed)
+        report = train(args.dataset_dir, args.output_dir, args.seed, tracking=args.mlflow)
     except (OSError, ValueError, KeyError) as error:
         parser.error(str(error))
     print(json.dumps(report, indent=2))
