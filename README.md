@@ -11,7 +11,7 @@ Three simulated sensors publish air quality readings every second by default. Sp
 | 3 · Machine learning | In progress | Dataset preparation, anomaly model training, MLflow and FastAPI |
 | 4 · Visualization | Planned | Dashboard and optional data catalog |
 
-**Next milestone** — [Track and register models with MLflow (KAN-46)](https://kamalelbalaidi.atlassian.net/browse/KAN-46). The current web interface is the [Airflow UI](http://localhost:8080) for monitoring workflows. The air quality dashboard is planned for Phase 4.
+**Next milestone** — [Integrate MLflow with Airflow (KAN-47)](https://kamalelbalaidi.atlassian.net/browse/KAN-47). The current web interface is the [Airflow UI](http://localhost:8080) for monitoring workflows. The air quality dashboard is planned for Phase 4.
 
 ## How readings become daily metrics
 
@@ -292,14 +292,49 @@ ignored because they are generated from the database. This task forecasts the
 next available sensor reading; it does not claim an hourly forecast when the
 sensor sampling interval changes.
 
-Planned work tracked in Jira:
+### KAN-46 — MLflow tracking and model registry
+
+From `phase1_starter`, install the optional dependencies and try a local run
+with simulated readings. Use a clean shell without remote MLflow URI overrides.
+
+```bash
+python -m pip install -r requirements-tracking.txt
+python -m src.ml.demo_dataset
+python -m src.ml.train_anomaly --dataset-dir artifacts/demo/dataset --output-dir artifacts/demo/run --mlflow
+mlflow ui --backend-store-uri sqlite:///mlflow.db --host 127.0.0.1 --port 5000
+```
+
+Open [MLflow](http://127.0.0.1:5000) and select **air-quality-anomaly**.
+Each run records the seed, split sizes, estimator parameters, validation
+metrics for both candidates, test metrics for the winner and a JSON report.
+The registry stores a new version of the winning classifier with a tensor
+signature and feature order. Demo and real runs share this registry by default.
+Use the exact URI in the output report to reload a specific version.
+
+```python
+import json
+from pathlib import Path
+import mlflow.sklearn
+
+report = json.loads(Path("artifacts/demo/run/metrics.json").read_text())
+model = mlflow.sklearn.load_model(report["mlflow"]["model_uri"])
+```
+
+For the prepared PostgreSQL dataset, run `python -m src.ml.train_anomaly --mlflow`.
+Keep the local SQLite database and artifact directory together. Set
+`MLFLOW_TRACKING_URI` before training to use a shared server. Omit
+`--mlflow` for the original local-only workflow. Run
+`python -m unittest discover -s ml_tests` with tracking dependencies installed
+to verify versioning and prediction parity in an isolated temporary registry.
+
+Phase 3 tasks
 
 | Jira task | Work | Status |
 |---|---|---|
 | [KAN-43](https://kamalelbalaidi.atlassian.net/browse/KAN-43) | Prepare the ML dataset | Done |
 | [KAN-44](https://kamalelbalaidi.atlassian.net/browse/KAN-44) | Train an anomaly detection model | Done |
 | [KAN-45](https://kamalelbalaidi.atlassian.net/browse/KAN-45) | PM2.5 forecasting (optional) | Done |
-| [KAN-46](https://kamalelbalaidi.atlassian.net/browse/KAN-46) | MLflow Tracking and Model Registry | To Do |
+| [KAN-46](https://kamalelbalaidi.atlassian.net/browse/KAN-46) | MLflow Tracking and Model Registry | Done |
 | [KAN-47](https://kamalelbalaidi.atlassian.net/browse/KAN-47) | MLflow–Airflow integration | To Do |
 | [KAN-48](https://kamalelbalaidi.atlassian.net/browse/KAN-48) | FastAPI prediction service | To Do |
 
