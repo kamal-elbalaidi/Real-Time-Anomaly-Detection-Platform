@@ -9,7 +9,7 @@ Three simulated sensors publish air quality readings every second by default. Sp
 | 1 · Streaming | Complete | Sensor simulation, Kafka ingestion, Spark processing and PostgreSQL storage |
 | 2 · Orchestration | Complete | Daily scheduling, data readiness checks, historical backfills and failure alerts |
 | 3 · Machine learning | Complete | Dataset preparation, anomaly model training, MLflow and FastAPI |
-| 4 · Visualization | In progress | Dashboard and optional data catalog |
+| 4 · Visualization | Complete | Dashboard and French data catalog |
 
 **Dashboard** — [Run AirScope locally](#kan-51--airscope-dashboard).
 
@@ -397,10 +397,19 @@ Phase 3 tasks
 
 ## Phase 4 — Data Catalog and Visualization
 
-**Status: In progress.**
+**Status: Completed.**
 
-- [KAN-50](https://kamalelbalaidi.atlassian.net/browse/KAN-50) — Data Catalog (optional).
+- [KAN-50](https://kamalelbalaidi.atlassian.net/browse/KAN-50) — [Data Catalog](phase1_starter/src/dashboard/web/catalogue.html) (implemented).
 - [KAN-51](https://kamalelbalaidi.atlassian.net/browse/KAN-51) — Dashboard (implemented).
+
+### KAN-50 — Data catalog
+
+Open **Catalogue** from AirScope or visit [Catalogue de données](http://127.0.0.1:3000/catalogue.html).
+The searchable French reference covers the four PostgreSQL tables, units,
+primary keys, data flow and Spark validation rules. It works without a database.
+From `phase1_starter`, update the descriptions in `src/dashboard/catalogue.py`
+when changing the schema, then run `python src/dashboard/catalogue.py` and
+`python -m unittest discover -s dashboard_tests`. Commit the refreshed HTML.
 
 ### KAN-51 — AirScope dashboard
 

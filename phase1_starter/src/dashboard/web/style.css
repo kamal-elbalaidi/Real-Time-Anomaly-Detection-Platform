@@ -64,3 +64,5 @@ footer{text-align:center;margin:20px 0}
 .credits b{color:var(--green)}
 .credits span{border-left:1px solid #c8d6d3;padding-left:14px}
 @media(max-width:750px){.credits{display:grid}.credits span{padding:0;border:0}nav a{display:none}#source{font-size:11px;text-align:right}.legend{font-size:11px}.controls select{max-width:44%;font-size:13px}.controls{width:100%;gap:5px}.controls #refresh{padding:0 8px}#tabs button{padding:0 9px}}
+@media(max-width:1000px){nav a:not(.catalogue):not(.retour){display:none}nav a.catalogue{display:block;line-height:32px;font-size:13px}nav{gap:12px}nav strong{margin:0}#source{max-width:105px;line-height:1.25}}
+@media(max-width:390px){nav strong{font-size:18px;gap:4px}nav strong svg{width:24px}nav{gap:7px}#source{font-size:10px;max-width:88px}}

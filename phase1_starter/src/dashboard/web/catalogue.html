@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Catalogue de données · AirScope</title>
+<link rel="stylesheet" href="style.css">
+<style>
+nav a.retour{display:block;margin-left:auto;font-size:13px}
+section{margin:16px 0}
+p{max-width:85ch;color:#496466;line-height:1.6}
+h2 code{display:inline-block;background:#edf7f4;color:#006654;border-radius:6px;padding:4px 8px;font-size:13px;letter-spacing:0}
+table td:first-of-type{white-space:normal;min-width:210px}
+tbody th{background:white;color:var(--green)}
+.filters{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:22px}
+input{cursor:text;flex:1;min-width:200px}
+#count{font-size:13px;color:var(--muted)}
+@media(max-width:650px){nav strong{margin:0}h2 code{display:block;width:fit-content;margin-top:6px}}
+</style>
+<header><nav><strong>AirScope</strong><a class="retour" href="./">← Tableau de bord</a></nav></header>
+<main>
+<h1>Catalogue de données</h1>
+<p>Du simulateur à AirScope, retrouvez le rôle de chaque champ, son unité et son origine dans PostgreSQL.</p>
+<section>
+<h2>Parcours des données</h2>
+<p>Les stations simulées envoient leurs mesures à Kafka via le flux <code>raw_data</code>. Spark les valide et alimente PostgreSQL. AirScope affiche les mesures et interroge FastAPI pour obtenir une prédiction du modèle enregistré dans MLflow.</p>
+<details><summary>Contrôles de qualité et seuils de détection</summary>
+<p>Spark exige une station renseignée, un horodatage et des coordonnées valides. Il écarte les concentrations négatives ou NaN, les températures hors de [−50, 60] °C et les humidités hors de [0, 100] %. Il déduplique par station et horodatage avec un filigrane de deux minutes.</p>
+<p>Une seule concentration strictement supérieure à son seuil déclenche une anomalie. Les seuils du projet en µg/m³ sont de 100 pour les PM2,5, 150 pour les PM10, 100 pour le NO₂ et 120 pour l’O₃. Ces règles techniques ne constituent pas des recommandations sanitaires.</p>
+<p>Le simulateur marque les anomalies injectées dans <code>is_anomaly</code>. Spark calcule <code>detected_anomaly</code> indépendamment. Le modèle apprend à reproduire ce second indicateur. Sa prédiction est affichée séparément.</p>
+</details></section>
+<div class="filters">
+<input type="search" id="search" aria-label="Rechercher un champ" placeholder="Rechercher un champ ou une définition…">
+<select id="table" aria-label="Filtrer par table"><option value="">Toutes les tables</option></select>
+<span id="count" role="status"></span></div>
+<section data-title="Mesures" id="sensor_measurements">
+<h2>Mesures <code>sensor_measurements</code></h2><p>Une ligne par station et par instant. Spark nettoie les événements Kafka. AirScope lit ces mesures et le module ML les utilise pour préparer les jeux de données.</p>
+<div class="scroll"><table><thead><tr><th>Champ</th><th>Définition</th><th>Unité</th>
+<th>Type PostgreSQL</th><th>Contrainte SQL</th></tr></thead>
+<tbody><tr><th scope='row'><code>sensor_id</code></th><td>Identifiant de la station, par exemple CAP_001</td><td>—</td><td>VARCHAR(50)</td><td>Clé primaire</td></tr>
+<tr><th scope='row'><code>timestamp</code></th><td>Instant de la mesure avec fuseau horaire</td><td>UTC</td><td>TIMESTAMPTZ</td><td>Clé primaire</td></tr>
+<tr><th scope='row'><code>latitude</code></th><td>Latitude de la station, de −90 à 90</td><td>°</td><td>DOUBLE PRECISION</td><td>Facultatif</td></tr>
+<tr><th scope='row'><code>longitude</code></th><td>Longitude de la station, de −180 à 180</td><td>°</td><td>DOUBLE PRECISION</td><td>Facultatif</td></tr>
+<tr><th scope='row'><code>pm2_5</code></th><td>Particules fines PM2,5</td><td>µg/m³</td><td>DOUBLE PRECISION</td><td>Facultatif</td></tr>
+<tr><th scope='row'><code>pm10</code></th><td>Particules PM10</td><td>µg/m³</td><td>DOUBLE PRECISION</td><td>Facultatif</td></tr>
+<tr><th scope='row'><code>no2</code></th><td>Dioxyde d’azote (NO₂)</td><td>µg/m³</td><td>DOUBLE PRECISION</td><td>Facultatif</td></tr>
+<tr><th scope='row'><code>o3</code></th><td>Ozone (O₃)</td><td>µg/m³</td><td>DOUBLE PRECISION</td><td>Facultatif</td></tr>
+<tr><th scope='row'><code>temperature</code></th><td>Température de l’air</td><td>°C</td><td>DOUBLE PRECISION</td><td>Facultatif</td></tr>
+<tr><th scope='row'><code>humidity</code></th><td>Humidité relative</td><td>%</td><td>DOUBLE PRECISION</td><td>Facultatif</td></tr>
+<tr><th scope='row'><code>status</code></th><td>État transmis par le simulateur</td><td>—</td><td>VARCHAR(30)</td><td>Facultatif</td></tr>
+<tr><th scope='row'><code>is_anomaly</code></th><td>Anomalie injectée par le simulateur (1 oui, 0 non)</td><td>—</td><td>INTEGER</td><td>Facultatif</td></tr>
+<tr><th scope='row'><code>anomaly_type</code></th><td>Nature de l’anomalie simulée</td><td>—</td><td>VARCHAR(100)</td><td>Facultatif</td></tr>
+<tr><th scope='row'><code>detected_anomaly</code></th><td>Résultat des règles Spark (1 anomalie, 0 normale), cible du modèle ML</td><td>—</td><td>INTEGER</td><td>Facultatif</td></tr></tbody></table></div></section>
+<section data-title="Anomalies" id="anomalies">
+<h2>Anomalies <code>anomalies</code></h2><p>Spark conserve ici les mesures dont detected_anomaly vaut 1. Retrouvez la mesure complète dans sensor_measurements avec sensor_id et timestamp.</p>
+<div class="scroll"><table><thead><tr><th>Champ</th><th>Définition</th><th>Unité</th>
+<th>Type PostgreSQL</th><th>Contrainte SQL</th></tr></thead>
+<tbody><tr><th scope='row'><code>sensor_id</code></th><td>Identifiant de la station, par exemple CAP_001</td><td>—</td><td>VARCHAR(50)</td><td>Clé primaire</td></tr>
+<tr><th scope='row'><code>timestamp</code></th><td>Instant de la mesure avec fuseau horaire</td><td>UTC</td><td>TIMESTAMPTZ</td><td>Clé primaire</td></tr>
+<tr><th scope='row'><code>pm2_5</code></th><td>Particules fines PM2,5</td><td>µg/m³</td><td>DOUBLE PRECISION</td><td>Facultatif</td></tr>
+<tr><th scope='row'><code>pm10</code></th><td>Particules PM10</td><td>µg/m³</td><td>DOUBLE PRECISION</td><td>Facultatif</td></tr>
+<tr><th scope='row'><code>no2</code></th><td>Dioxyde d’azote (NO₂)</td><td>µg/m³</td><td>DOUBLE PRECISION</td><td>Facultatif</td></tr>
+<tr><th scope='row'><code>o3</code></th><td>Ozone (O₃)</td><td>µg/m³</td><td>DOUBLE PRECISION</td><td>Facultatif</td></tr>
+<tr><th scope='row'><code>detected_anomaly</code></th><td>Résultat des règles Spark (1 anomalie, 0 normale), cible du modèle ML</td><td>—</td><td>INTEGER</td><td>Facultatif</td></tr></tbody></table></div></section>
+<section data-title="Par minute" id="aggregated_metrics">
+<h2>Par minute <code>aggregated_metrics</code></h2><p>Spark Streaming regroupe les mesures par station et par fenêtre d’une minute. Les statistiques décrivent les mesures de cette fenêtre.</p>
+<div class="scroll"><table><thead><tr><th>Champ</th><th>Définition</th><th>Unité</th>
+<th>Type PostgreSQL</th><th>Contrainte SQL</th></tr></thead>
+<tbody><tr><th scope='row'><code>sensor_id</code></th><td>Identifiant de la station, par exemple CAP_001</td><td>—</td><td>VARCHAR(50)</td><td>Clé primaire</td></tr>
+<tr><th scope='row'><code>window_start</code></th><td>Début inclus de la fenêtre</td><td>UTC</td><td>TIMESTAMPTZ</td><td>Clé primaire</td></tr>
+<tr><th scope='row'><code>window_end</code></th><td>Fin exclue de la fenêtre</td><td>UTC</td><td>TIMESTAMPTZ</td><td>Clé primaire</td></tr>
+<tr><th scope='row'><code>avg_pm2_5</code></th><td>Moyenne · Particules fines PM2,5</td><td>µg/m³</td><td>DOUBLE PRECISION</td><td>Facultatif</td></tr>
+<tr><th scope='row'><code>max_pm2_5</code></th><td>Maximum · Particules fines PM2,5</td><td>µg/m³</td><td>DOUBLE PRECISION</td><td>Facultatif</td></tr>
+<tr><th scope='row'><code>min_pm2_5</code></th><td>Minimum · Particules fines PM2,5</td><td>µg/m³</td><td>DOUBLE PRECISION</td><td>Facultatif</td></tr>
+<tr><th scope='row'><code>avg_pm10</code></th><td>Moyenne · Particules PM10</td><td>µg/m³</td><td>DOUBLE PRECISION</td><td>Facultatif</td></tr>
+<tr><th scope='row'><code>max_pm10</code></th><td>Maximum · Particules PM10</td><td>µg/m³</td><td>DOUBLE PRECISION</td><td>Facultatif</td></tr>
+<tr><th scope='row'><code>avg_no2</code></th><td>Moyenne · Dioxyde d’azote (NO₂)</td><td>µg/m³</td><td>DOUBLE PRECISION</td><td>Facultatif</td></tr>
+<tr><th scope='row'><code>max_no2</code></th><td>Maximum · Dioxyde d’azote (NO₂)</td><td>µg/m³</td><td>DOUBLE PRECISION</td><td>Facultatif</td></tr>
+<tr><th scope='row'><code>avg_o3</code></th><td>Moyenne · Ozone (O₃)</td><td>µg/m³</td><td>DOUBLE PRECISION</td><td>Facultatif</td></tr>
+<tr><th scope='row'><code>max_o3</code></th><td>Maximum · Ozone (O₃)</td><td>µg/m³</td><td>DOUBLE PRECISION</td><td>Facultatif</td></tr>
+<tr><th scope='row'><code>avg_temperature</code></th><td>Moyenne · Température de l’air</td><td>°C</td><td>DOUBLE PRECISION</td><td>Facultatif</td></tr>
+<tr><th scope='row'><code>avg_humidity</code></th><td>Moyenne · Humidité relative</td><td>%</td><td>DOUBLE PRECISION</td><td>Facultatif</td></tr>
+<tr><th scope='row'><code>total_readings</code></th><td>Nombre de mesures sur la période</td><td>mesures</td><td>BIGINT</td><td>Facultatif</td></tr>
+<tr><th scope='row'><code>total_anomalies</code></th><td>Somme des indicateurs detected_anomaly sur la période</td><td>anomalies</td><td>BIGINT</td><td>Facultatif</td></tr></tbody></table></div></section>
+<section data-title="Par jour" id="daily_metrics">
+<h2>Par jour <code>daily_metrics</code></h2><p>Airflow lance le traitement Spark sur sensor_measurements. Les statistiques portent sur une journée UTC par station et peuvent être recalculées pour une date passée.</p>
+<div class="scroll"><table><thead><tr><th>Champ</th><th>Définition</th><th>Unité</th>
+<th>Type PostgreSQL</th><th>Contrainte SQL</th></tr></thead>
+<tbody><tr><th scope='row'><code>sensor_id</code></th><td>Identifiant de la station, par exemple CAP_001</td><td>—</td><td>VARCHAR(50)</td><td>Clé primaire</td></tr>
+<tr><th scope='row'><code>batch_date</code></th><td>Date des mesures agrégées</td><td>UTC</td><td>DATE</td><td>Clé primaire</td></tr>
+<tr><th scope='row'><code>avg_pm2_5</code></th><td>Moyenne · Particules fines PM2,5</td><td>µg/m³</td><td>DOUBLE PRECISION</td><td>Facultatif</td></tr>
+<tr><th scope='row'><code>max_pm2_5</code></th><td>Maximum · Particules fines PM2,5</td><td>µg/m³</td><td>DOUBLE PRECISION</td><td>Facultatif</td></tr>
+<tr><th scope='row'><code>min_pm2_5</code></th><td>Minimum · Particules fines PM2,5</td><td>µg/m³</td><td>DOUBLE PRECISION</td><td>Facultatif</td></tr>
+<tr><th scope='row'><code>avg_pm10</code></th><td>Moyenne · Particules PM10</td><td>µg/m³</td><td>DOUBLE PRECISION</td><td>Facultatif</td></tr>
+<tr><th scope='row'><code>max_pm10</code></th><td>Maximum · Particules PM10</td><td>µg/m³</td><td>DOUBLE PRECISION</td><td>Facultatif</td></tr>
+<tr><th scope='row'><code>avg_no2</code></th><td>Moyenne · Dioxyde d’azote (NO₂)</td><td>µg/m³</td><td>DOUBLE PRECISION</td><td>Facultatif</td></tr>
+<tr><th scope='row'><code>max_no2</code></th><td>Maximum · Dioxyde d’azote (NO₂)</td><td>µg/m³</td><td>DOUBLE PRECISION</td><td>Facultatif</td></tr>
+<tr><th scope='row'><code>avg_o3</code></th><td>Moyenne · Ozone (O₃)</td><td>µg/m³</td><td>DOUBLE PRECISION</td><td>Facultatif</td></tr>
+<tr><th scope='row'><code>max_o3</code></th><td>Maximum · Ozone (O₃)</td><td>µg/m³</td><td>DOUBLE PRECISION</td><td>Facultatif</td></tr>
+<tr><th scope='row'><code>avg_temperature</code></th><td>Moyenne · Température de l’air</td><td>°C</td><td>DOUBLE PRECISION</td><td>Facultatif</td></tr>
+<tr><th scope='row'><code>avg_humidity</code></th><td>Moyenne · Humidité relative</td><td>%</td><td>DOUBLE PRECISION</td><td>Facultatif</td></tr>
+<tr><th scope='row'><code>total_readings</code></th><td>Nombre de mesures sur la période</td><td>mesures</td><td>BIGINT</td><td>Facultatif</td></tr>
+<tr><th scope='row'><code>total_anomalies</code></th><td>Somme des indicateurs detected_anomaly sur la période</td><td>anomalies</td><td>BIGINT</td><td>Facultatif</td></tr></tbody></table></div></section>
+<footer>Source du catalogue · postgres/init.sql · Les champs marqués « Clé primaire » forment ensemble la clé de chaque table.</footer>
+</main>
+<script>
+const sections = [...document.querySelectorAll("[data-title]")];
+const query = document.querySelector("#search");
+const choice = document.querySelector("#table");
+const normalize = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+for (const section of sections) choice.add(new Option(section.dataset.title, section.id));
+function filter() {
+  const term = normalize(query.value.trim());
+  let total = 0;
+  for (const section of sections) {
+    let hits = 0;
+    for (const row of section.querySelectorAll("tbody tr")) {
+      row.hidden = (choice.value && choice.value !== section.id) ||
+        !normalize(section.id + " " + row.textContent).includes(term);
+      if (!row.hidden) hits++;
+    }
+    section.hidden = hits === 0;
+    total += hits;
+  }
+  document.querySelector("#count").textContent = total ? total + (total === 1 ? " champ" : " champs") : "Aucun résultat";
+}
+query.oninput = choice.onchange = filter;
+filter();
+</script>
+</html>
