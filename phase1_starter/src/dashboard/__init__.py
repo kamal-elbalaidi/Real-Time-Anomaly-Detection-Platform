@@ -78,11 +78,11 @@ def data(hours: Literal["1", "6", "24"] = "24", day: date | None = None):
     if simulated and not day:
         start = now - timedelta(seconds=now.timestamp() % step.total_seconds()) - 95 * step
     if not simulated and not os.getenv("DATABASE_URL"):
-        raise HTTPException(503, "Configure DATABASE_URL or enable DASHBOARD_DEMO=1.")
+        raise HTTPException(503, "Configurez DATABASE_URL ou activez DASHBOARD_DEMO=1.")
     try:
         rows, recent = (demo if simulated else database)(start, end, step)
     except psycopg2.Error:
-        raise HTTPException(503, "PostgreSQL unavailable. Check the connection and schema.")
+        raise HTTPException(503, "PostgreSQL indisponible. Vérifiez la connexion et le schéma.")
     latest = {}
     for row in recent:
         latest.setdefault(row["sensor_id"], row)
@@ -95,11 +95,11 @@ def classify(reading: dict):
     try:
         response = httpx.post("http://127.0.0.1:8000/predict", json=reading, timeout=5)
         if response.status_code == 422:
-            raise HTTPException(422, "This reading is outside the model input range.")
+            raise HTTPException(422, "Mesure hors des limites acceptées par le modèle.")
         response.raise_for_status()
         return response.json()
     except (httpx.HTTPError, ValueError):
-        raise HTTPException(503, "Start the KAN-48 prediction service on port 8000.")
+        raise HTTPException(503, "Démarrez le service de prédiction sur le port 8000.")
 
 
 app.mount("/", StaticFiles(directory=Path(__file__).with_name("web"), html=True))

@@ -60,3 +60,7 @@ em.warn,#error{color:#a14410;background:#fff0e2}
 footer{text-align:center;margin:20px 0}
 @media(max-width:950px){.grid{grid-template-columns:1fr}#cards{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:650px){nav a{display:none}nav{height:58px;gap:0}h1{font-size:25px}main{padding-top:18px}section,.card{padding:14px}#cards,.grid,.controls{gap:8px}.controls{flex-wrap:wrap}select{padding:0 6px}.card span{font-size:25px}.card svg{width:34%;bottom:17px;height:35px}.card b{font-size:13px}#summary{gap:8px}#chart{height:200px}#list small{font-size:11px}}
+.credits{display:flex;flex-wrap:wrap;gap:4px 14px;margin:3px 0 6px;font-size:14px}
+.credits b{color:var(--green)}
+.credits span{border-left:1px solid #c8d6d3;padding-left:14px}
+@media(max-width:750px){.credits{display:grid}.credits span{padding:0;border:0}nav a{display:none}#source{font-size:11px;text-align:right}.legend{font-size:11px}.controls select{max-width:44%;font-size:13px}.controls{width:100%;gap:5px}.controls #refresh{padding:0 8px}#tabs button{padding:0 9px}}

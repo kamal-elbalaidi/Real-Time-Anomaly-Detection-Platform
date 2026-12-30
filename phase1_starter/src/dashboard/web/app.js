@@ -1,7 +1,7 @@
 const $ = id => document.getElementById(id);
-const metrics = {pm2_5:["PM2.5","#008677"],pm10:["PM10","#4476cd"],no2:["NO₂","#9260c5"],o3:["O₃","#cc782e"]};
+const metrics = {pm2_5:["PM2,5","#008677"],pm10:["PM10","#4476cd"],no2:["NO₂","#9260c5"],o3:["O₃","#cc782e"]};
 let key="pm2_5", data, series, latest, pending, prediction;
-const fmt=n=>Number.isFinite(n)?n.toFixed(1):"—";
+const fmt=n=>Number.isFinite(n)?n.toFixed(1).replace(".",","):"—";
 const time=t=>new Date(t).toISOString().slice(11,16);
 const esc=s=>String(s).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
 const sum=(items,field)=>items.reduce((total,row)=>total+row[field],0);
@@ -55,7 +55,7 @@ $("chart").onpointermove=e=>{
   const t=$("tip");
   t.hidden=false;
   t.style.left=Math.max(0,Math.min(rect.width-165,at-60))+"px";
-  t.textContent=time(p.t)+" · "+fmt(p[key])+" µg/m³ · "+p.alerts+" flags";
+  t.textContent=time(p.t)+" · "+fmt(p[key])+" µg/m³ · "+p.alerts+" anomalie"+(p.alerts===1?"":"s");
 };
 $("chart").onpointerleave=()=>{$("tip").hidden=true};
 window.addEventListener("resize",chart);
@@ -84,7 +84,7 @@ function locations(){
       pin.style.bottom=(pos(p,"latitude")-16)+"%";
       $("map").append(pin);
       const coords=document.createElement("small");
-      coords.textContent=p.latitude.toFixed(4)+"°, "+p.longitude.toFixed(4)+"°";
+      coords.textContent=p.latitude.toFixed(4).replace(".",",")+"° · "+p.longitude.toFixed(4).replace(".",",")+"°";
       btn.append(coords);
     }
     $("list").append(btn);
@@ -108,39 +108,39 @@ function render(){
       b.className=(target==="cards"?"card ":"")+(key===k?"active":"");
       b.setAttribute("aria-pressed",key===k);
       b.style.setProperty("--accent",color);
-      b.innerHTML=target==="cards"?'<b>'+name+'</b><span>'+fmt(mean(rows,k))+'</span><small>Avg · µg/m³</small>'+plot(series,k,true):name;
+      b.innerHTML=target==="cards"?'<b>'+name+'</b><span>'+fmt(mean(rows,k))+'</span><small>Moy. · µg/m³</small>'+plot(series,k,true):name;
       b.onclick=()=>{key=k;render()};
       $(target).append(b);
     }
   }
   chart();locations();
-  $("summary").innerHTML=rows.length?'<span><b>'+sum(rows,"count").toLocaleString("en-US")+'</b> readings</span><span><b>'+sum(rows,"alerts")+'</b> flagged</span><span><b>'+latest.length+'</b> stations</span>':"No readings in this period.";
+  $("summary").innerHTML=rows.length?'<span><b>'+sum(rows,"count").toLocaleString("fr-FR")+'</b> mesure'+(sum(rows,"count")===1?"":"s")+'</span><span><b>'+sum(rows,"alerts")+'</b> anomalie'+(sum(rows,"alerts")===1?"":"s")+'</span><span><b>'+latest.length+'</b> station'+(latest.length===1?"":"s")+'</span>':"Aucune mesure sur cette période.";
   $("body").innerHTML=latest.map((p,i)=>'<tr><td>'+esc(p.sensor_id)+'</td><td>'+time(p.timestamp)+'</td>'+
-    Object.keys(metrics).map(k=>'<td>'+fmt(p[k])+'</td>').join("")+'<td>'+fmt(p.temperature)+' °C</td><td>'+fmt(p.humidity)+'%</td><td>'+
-    (p.alerts===1?'<em class="warn">Flagged</em>':p.alerts===0?'<em>Normal</em>':'—')+'</td><td><button data-i="'+i+'">Predict</button></td></tr>').join("");
+    Object.keys(metrics).map(k=>'<td>'+fmt(p[k])+'</td>').join("")+'<td>'+fmt(p.temperature)+' °C</td><td>'+fmt(p.humidity)+' %</td><td>'+
+    (p.alerts===1?'<em class="warn">Anomalie</em>':p.alerts===0?'<em>Normale</em>':'—')+'</td><td><button data-i="'+i+'">Prédire</button></td></tr>').join("");
   $("export").disabled=!latest.length;
 }
 $("body").onclick=async e=>{
   if(!e.target.matches("button"))return;
   prediction?.abort();prediction=new AbortController();
   const {count,alerts,...reading}=latest[e.target.dataset.i];
-  $("prediction").textContent="Checking model…";
+  $("prediction").textContent="Interrogation du modèle…";
   try{
     const res=await fetch("/classify",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(reading),signal:prediction.signal});
     const result=await res.json();
-    $("prediction").textContent=res.ok?reading.sensor_id+" · "+(result.detected_anomaly?"Anomaly":"Normal")+" · Anomaly probability "+(100*result.anomaly_probability).toFixed(1)+"% · "+result.model_uri:result.detail;
-  }catch(err){if(err.name!=="AbortError")$("prediction").textContent="Prediction unavailable."}
+    $("prediction").textContent=res.ok?reading.sensor_id+" · "+(result.detected_anomaly?"Anomalie":"Mesure normale")+" · Probabilité d’anomalie : "+fmt(100*result.anomaly_probability)+" % · "+result.model_uri:res.status===422?"Mesure hors des limites acceptées par le modèle.":"Service de prédiction indisponible. Démarrez FastAPI sur le port 8000.";
+  }catch(err){if(err.name!=="AbortError")$("prediction").textContent="Prédiction indisponible."}
 };
 $("export").onclick=()=>{
   const fields=["sensor_id","timestamp",...Object.keys(metrics),"temperature","humidity","alerts"];
-  const csv=[fields.join(","),...latest.map(row=>fields.map(k=>{
-    let v=String(row[k]??"");
+  const csv=["Station;Horodatage (UTC);PM2,5;PM10;NO₂;O₃;Température;Humidité;Anomalie",...latest.map(row=>fields.map(k=>{
+    let v=typeof row[k]==="number"?String(row[k]).replace(".",","):String(row[k]??"");
     if(k==="sensor_id"&&/^[\s=+@-]/.test(v))v="'"+v;
     return '"'+v.replaceAll('"','""')+'"';
-  }).join(","))].join("\r\n");
+   }).join(";"))].join("\r\n");
   const link=document.createElement("a");
   link.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));
-  link.download="air-quality-latest.csv";link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+  link.download="dernieres-mesures.csv";link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000);
 };
 async function load(){
   pending?.abort();pending=new AbortController();
@@ -150,19 +150,19 @@ async function load(){
   try{
     const res=await fetch("/data?"+query,{signal:pending.signal});
     const d=await res.json();
-    if(!res.ok)throw Error(typeof d.detail==="string"?d.detail:"Check the selected date.");
+    if(!res.ok)throw Error(res.status===422?"Vérifiez la date sélectionnée.":"Données indisponibles. Vérifiez la connexion à PostgreSQL.");
     data=d;
     const prev=$("station").value;
-    $("station").replaceChildren(new Option("All stations",""),...data.latest.map(p=>new Option(p.sensor_id,p.sensor_id)));
+    $("station").replaceChildren(new Option("Toutes les stations",""),...data.latest.map(p=>new Option(p.sensor_id,p.sensor_id)));
     if(data.latest.some(p=>p.sensor_id===prev))$("station").value=prev;
-    $("source").textContent=data.demo?"Demo data":"PostgreSQL";
-    $("status").textContent="Meknès, Morocco   ·   Updated "+time(data.updated)+" UTC";
+    $("source").textContent=data.demo?"Données de démonstration":"PostgreSQL";
+    $("status").textContent="Meknès, Maroc · Mise à jour à "+time(data.updated)+" UTC";
     $("error").hidden=true;
     render();
   }catch(err){
     if(err.name==="AbortError")return;
-    $("content").hidden=true;$("error").hidden=false;$("error").textContent=err.message;
-    $("status").textContent="Measurements unavailable";$("source").textContent="Offline";
+    $("content").hidden=true;$("error").hidden=false;$("error").textContent=err.message==="Vérifiez la date sélectionnée."?err.message:"Impossible de charger les mesures. Vérifiez la connexion et la base de données.";
+    $("status").textContent="Mesures indisponibles";$("source").textContent="Hors ligne";
   }
 }
 $("station").onchange=render;
