@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Catalogue de données · AirScope</title>
+<link rel="stylesheet" href="style.css">
+<style>
+nav a.retour{display:block;margin-left:auto;font-size:13px}
+section{margin:16px 0}
+p{max-width:85ch;color:#496466;line-height:1.6}
+h2 code{display:inline-block;background:#edf7f4;color:#006654;border-radius:6px;padding:4px 8px;font-size:13px;letter-spacing:0}
+table td:first-of-type{white-space:normal;min-width:210px}
+tbody th{background:white;color:var(--green)}
+.filters{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:22px}
+input{cursor:text;flex:1;min-width:200px}
+#count{font-size:13px;color:var(--muted)}
+@media(max-width:650px){nav strong{margin:0}h2 code{display:block;width:fit-content;margin-top:6px}}
+</style>
+<header><nav><strong>AirScope</strong><a class="retour" href="./">← Tableau de bord</a></nav></header>
+<main>
+<h1>Catalogue de données</h1>
+<p>Du simulateur à AirScope, retrouvez le rôle de chaque champ, son unité et son origine dans PostgreSQL.</p>
+<section>
+<h2>Parcours des données</h2>
+<p>Les stations simulées envoient leurs mesures à Kafka via le flux <code>raw_data</code>. Spark les valide et alimente PostgreSQL. AirScope affiche les mesures et interroge FastAPI pour obtenir une prédiction du modèle enregistré dans MLflow.</p>
+<details><summary>Contrôles de qualité et seuils de détection</summary>
+<p>Spark exige une station renseignée, un horodatage et des coordonnées valides. Il écarte les concentrations négatives ou NaN, les températures hors de [−50, 60] °C et les humidités hors de [0, 100] %. Il déduplique par station et horodatage avec un filigrane de deux minutes.</p>
+<p>Une seule concentration strictement supérieure à son seuil déclenche une anomalie. Les seuils du projet en µg/m³ sont de 100 pour les PM2,5, 150 pour les PM10, 100 pour le NO₂ et 120 pour l’O₃. Ces règles techniques ne constituent pas des recommandations sanitaires.</p>
+<p>Le simulateur marque les anomalies injectées dans <code>is_anomaly</code>. Spark calcule <code>detected_anomaly</code> indépendamment. Le modèle apprend à reproduire ce second indicateur. Sa prédiction est affichée séparément.</p>
+</details></section>
+<div class="filters">
+<input type="search" id="search" aria-label="Rechercher un champ" placeholder="Rechercher un champ ou une définition…">
+<select id="table" aria-label="Filtrer par table"><option value="">Toutes les tables</option></select>
+<span id="count" role="status"></span></div>
+<!-- tables -->
+<footer>Source du catalogue · postgres/init.sql · Les champs marqués « Clé primaire » forment ensemble la clé de chaque table.</footer>
+</main>
+<script>
+const sections = [...document.querySelectorAll("[data-title]")];
+const query = document.querySelector("#search");
+const choice = document.querySelector("#table");
+const normalize = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+for (const section of sections) choice.add(new Option(section.dataset.title, section.id));
+function filter() {
+  const term = normalize(query.value.trim());
+  let total = 0;
+  for (const section of sections) {
+    let hits = 0;
+    for (const row of section.querySelectorAll("tbody tr")) {
+      row.hidden = (choice.value && choice.value !== section.id) ||
+        !normalize(section.id + " " + row.textContent).includes(term);
+      if (!row.hidden) hits++;
+    }
+    section.hidden = hits === 0;
+    total += hits;
+  }
+  document.querySelector("#count").textContent = total ? total + (total === 1 ? " champ" : " champs") : "Aucun résultat";
+}
+query.oninput = choice.onchange = filter;
+filter();
+</script>
+</html>
