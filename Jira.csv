@@ -10,7 +10,7 @@ Task,KAN-41,10057,Daily DAG,Kamal El balaidi,712020:35e15aab-6d09-4d2a-82d9-2566
 Task,KAN-39,10055,Airflow Sensors,Kamal El balaidi,712020:35e15aab-6d09-4d2a-82d9-25666204406d,Kamal El balaidi,712020:35e15aab-6d09-4d2a-82d9-25666204406d,High,In Progress,,22/Dec/26 12:00 AM,15/Dec/26 9:49 PM,
 Task,KAN-38,10054,Alerts,Rida aouini,712020:f9c233c6-13e4-48f6-8c30-efca16c68fc7,Kamal El balaidi,712020:35e15aab-6d09-4d2a-82d9-25666204406d,High,To Do,,21/Dec/26 11:59 PM,15/Dec/26 9:49 PM,18/Dec/26 12:00 AM
 Task,KAN-40,10056,Backfill DAG,Rida aouini,712020:f9c233c6-13e4-48f6-8c30-efca16c68fc7,Kamal El balaidi,712020:35e15aab-6d09-4d2a-82d9-25666204406d,High,To Do,,22/Dec/26 12:00 AM,15/Dec/26 9:50 PM,
-Task,KAN-48,10064,FastAPI,Rida aouini,712020:f9c233c6-13e4-48f6-8c30-efca16c68fc7,Rida aouini,712020:f9c233c6-13e4-48f6-8c30-efca16c68fc7,Medium,To Do,,15/Dec/26 9:54 PM,15/Dec/26 9:54 PM,
+Task,KAN-48,10064,FastAPI,Rida aouini,712020:f9c233c6-13e4-48f6-8c30-efca16c68fc7,Rida aouini,712020:f9c233c6-13e4-48f6-8c30-efca16c68fc7,Medium,Done,Done,30/Dec/26 3:00 PM,15/Dec/26 9:54 PM,
 Task,KAN-47,10063,MLflow–Airflow Integration,Kamal El balaidi,712020:35e15aab-6d09-4d2a-82d9-25666204406d,Rida aouini,712020:f9c233c6-13e4-48f6-8c30-efca16c68fc7,Medium,Done,Done,30/Dec/26 3:00 PM,15/Dec/26 9:54 PM,
 Task,KAN-46,10062,- MLflow Tracking & Registry,Rida aouini,712020:f9c233c6-13e4-48f6-8c30-efca16c68fc7,Rida aouini,712020:f9c233c6-13e4-48f6-8c30-efca16c68fc7,Medium,Done,Done,29/Dec/26 10:30 PM,15/Dec/26 9:53 PM,
 Task,KAN-45,10061,PM2.5 Forecasting (Optional),Kamal El balaidi,712020:35e15aab-6d09-4d2a-82d9-25666204406d,Rida aouini,712020:f9c233c6-13e4-48f6-8c30-efca16c68fc7,Medium,Done,Done,29/Dec/26 3:00 PM,15/Dec/26 9:53 PM,
